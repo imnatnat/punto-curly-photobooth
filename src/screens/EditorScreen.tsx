@@ -18,13 +18,7 @@ import type {
   Snapshot,
   PhotoAdjustment,
 } from "@/types";
-import {
-  COLORS,
-  TEXT_COLORS,
-  FONTS,
-  PATTERN_IDS,
-  GLYPHS,
-} from "@/config/layouts";
+import { TEXT_COLORS, FONTS, GLYPHS } from "@/config/layouts";
 import { FILTERS } from "@/features/editor/filters";
 import { makePattern } from "@/features/editor/patterns";
 import {
@@ -270,21 +264,18 @@ export default function EditorScreen({
     setSelectedId(null);
   };
 
-  // Fuentes
   useEffect(() => {
     Promise.all(FONTS.map((f) => document.fonts.load(`60px "${f}"`)))
       .then(() => setFontsReady(true))
       .catch(() => setFontsReady(true));
   }, []);
 
-  // Espirales
   useEffect(() => {
     Promise.all([makeSpiral([0, 0, 0]), makeSpiral([255, 255, 255])])
       .then(setSpirals)
       .catch(() => {});
   }, []);
 
-  // Escala del lienzo
   useEffect(() => {
     const f = () => {
       setScale(
@@ -302,7 +293,6 @@ export default function EditorScreen({
     return () => window.removeEventListener("resize", f);
   }, [design]);
 
-  // Cargar fotografías con sus filtros
   useEffect(() => {
     let ok = true;
 
@@ -321,13 +311,11 @@ export default function EditorScreen({
     };
   }, [design, photos, filterId]);
 
-  // Reiniciar ajustes cuando cambian las fotografías o el diseño
   useEffect(() => {
     setPhotoAdjustments(photos.map(() => ({ x: 0, y: 0, zoom: 1 })));
     setSelectedPhotoIndex(null);
   }, [design, photos]);
 
-  // Transformer
   useEffect(() => {
     const tr = trRef.current;
     const st = stageRef.current;
@@ -542,7 +530,6 @@ export default function EditorScreen({
                 />
               )}
 
-              {/* Fotografías ajustables */}
               {canvases.map((c, i) => {
                 const slot = design.slots[i];
 
@@ -687,26 +674,33 @@ export default function EditorScreen({
         <div className="panel-body">
           {tab === "ajustes" && (
             <section
-  style={{
-    display: "flex",
-    flexDirection: "column",
-    gap: "32px",
-    padding: "20px 12px",
-    width: "100%",
-    boxSizing: "border-box",
-  }}
->
-              <label className="photo-adjust-title">AJUSTAR FOTOGRAFÍAS</label>
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "stretch",
+                gap: "32px",
+                padding: "20px 12px",
+                width: "100%",
+                boxSizing: "border-box",
+              }}
+            >
+              <label
+                style={{
+                  display: "block",
+                  margin: 0,
+                }}
+              >
+                AJUSTAR FOTOGRAFÍAS
+              </label>
 
               <div
-  className="photo-select-row"
-  style={{
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "16px",
-    marginBottom: "8px",
-  }}
->
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "16px",
+                  margin: 0,
+                }}
+              >
                 {photos.map((_, i) => (
                   <button
                     key={i}
@@ -723,22 +717,14 @@ export default function EditorScreen({
               {selectedPhotoIndex !== null && (
                 <>
                   <div
-  className="photo-zoom-container"
-  style={{
-    display: "flex",
-    flexDirection: "column",
-    gap: "18px",
-  }}
->
-                    <div
-  className="photo-zoom-row"
-  style={{
-    display: "flex",
-    alignItems: "center",
-    gap: "16px",
-    width: "100%",
-  }}
->
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "18px",
+                      width: "100%",
+                    }}
+                  >
+                    <label style={{ display: "block", margin: 0 }}>
                       ZOOM:{" "}
                       {(
                         photoAdjustments[selectedPhotoIndex]?.zoom ?? 1
@@ -746,7 +732,14 @@ export default function EditorScreen({
                       x
                     </label>
 
-                    <div className="photo-zoom-row">
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "16px",
+                        width: "100%",
+                      }}
+                    >
                       <button
                         className="btn ghost small"
                         onClick={() => {
@@ -772,6 +765,7 @@ export default function EditorScreen({
                             Number(e.target.value),
                           )
                         }
+                        style={{ flex: 1, minWidth: 0 }}
                       />
 
                       <button
@@ -789,7 +783,12 @@ export default function EditorScreen({
                   </div>
 
                   <button
-                    className="btn ghost small photo-reset-button"
+                    className="btn ghost small"
+                    style={{
+                      width: "100%",
+                      minHeight: "54px",
+                      margin: 0,
+                    }}
                     onClick={() => {
                       snap();
                       updatePhoto(selectedPhotoIndex, {
@@ -797,13 +796,17 @@ export default function EditorScreen({
                         y: 0,
                         zoom: 1,
                       });
-                      
                     }}
                   >
                     CENTRAR Y RESTABLECER
                   </button>
 
-                  <p className="photo-adjust-hint">
+                  <p
+                    style={{
+                      margin: 0,
+                      lineHeight: 1.8,
+                    }}
+                  >
                     ARRASTRA LA FOTO DIRECTAMENTE EN LA TIRA PARA AJUSTAR SU
                     POSICIÓN.
                   </p>
