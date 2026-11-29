@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import type { Design } from "@/types";
 import { useDesigns } from "@/features/layouts/useDesigns";
 import { useTheme } from "@/lib/theme";
-import { unlockAudio, playTick } from "@/lib/sound";
+import { unlockAudio, playTick, playStart } from "@/lib/sound";
 import StartScreen from "@/screens/StartScreen";
 import LayoutSelectScreen from "@/screens/LayoutSelectScreen";
 import CameraScreen from "@/screens/CameraScreen";
@@ -75,6 +75,8 @@ export default function Photobooth() {
 
   const start = () => {
     unlockAudio();
+    playStart();
+
     setTimeExpired(false);
     setDeadline(Date.now() + SESSION_SECONDS * 1000);
     setLeft(SESSION_SECONDS);
