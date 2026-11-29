@@ -139,7 +139,7 @@ export default function CameraScreen({
           {started
             ? `FOTO ${current + 1} DE ${total}`
             : design.category === 1
-              ? "TOMAREMOS 2 FOTOS Y ELEGIRÁS 1"
+              ? "TOMAREMOS 1 FOTO"
               : `TOMAREMOS ${total} FOTOS`}
         </h2>
         <div className="live" style={{ aspectRatio: `${slot.w} / ${slot.h}` }}>
