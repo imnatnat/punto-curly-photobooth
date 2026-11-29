@@ -40,3 +40,16 @@ export interface Snapshot {
 
 export const shotsFor = (design: Design) => design.slots.length;
 export const slotFor = (design: Design, index: number) => design.slots[index];
+
+export interface PhotoAdjustment {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface Snapshot {
+  items: Item[];
+  background: Background;
+  filterId: string;
+  photoAdjustments: PhotoAdjustment[];
+}

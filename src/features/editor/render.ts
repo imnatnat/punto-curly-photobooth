@@ -35,6 +35,37 @@ export async function renderPhoto(
   return c;
 }
 
+export async function renderPhotoSource(
+  src: string,
+  slot: Slot,
+  filterId: string,
+): Promise<HTMLCanvasElement> {
+  const img = await loadImage(src);
+
+  // Keep enough resolution for zooming
+  const resize = Math.min(
+    1,
+    Math.max((slot.w * 3) / img.width, (slot.h * 3) / img.height),
+  );
+
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.width * resize));
+  c.height = Math.max(1, Math.round(img.height * resize));
+
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+
+  const f = FILTERS.find((x) => x.id === filterId);
+
+  if (f && f.id !== "original") {
+    const d = ctx.getImageData(0, 0, c.width, c.height);
+    f.apply(d);
+    ctx.putImageData(d, 0, 0);
+  }
+
+  return c;
+}
+
 // El espiral del logo (negro sobre blanco) -> sticker con transparencia y color elegido
 export async function makeSpiral(
   rgb: [number, number, number],

@@ -1,15 +1,23 @@
 "use client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Stage,
   Layer,
   Rect,
+  Group,
   Image as KImage,
   Text as KText,
   Transformer,
 } from "react-konva";
 import type Konva from "konva";
-import type { Design, Item, Background, Snapshot } from "@/types";
+import type {
+  Design,
+  Item,
+  Background,
+  Snapshot,
+  PhotoAdjustment,
+} from "@/types";
 import {
   COLORS,
   TEXT_COLORS,
@@ -20,7 +28,7 @@ import {
 import { FILTERS } from "@/features/editor/filters";
 import { makePattern } from "@/features/editor/patterns";
 import {
-  renderPhoto,
+  renderPhotoSource,
   loadImage,
   makeSpiral,
   normalizePng,
@@ -33,13 +41,16 @@ const nextId = () => `it${++counter}`;
 
 function isDark(bg: Background): boolean {
   if (bg.type === "pattern") return bg.value.endsWith("dark");
+
   if (bg.type === "color") {
     const h = bg.value.replace("#", "");
-    const r = parseInt(h.slice(0, 2), 16),
-      g = parseInt(h.slice(2, 4), 16),
-      b = parseInt(h.slice(4, 6), 16);
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+
     return r * 0.299 + g * 0.587 + b * 0.114 < 140;
   }
+
   return true;
 }
 
@@ -51,7 +62,9 @@ interface NodeProps {
 
 function StickerImage({ item, onSelect, onCommit }: NodeProps) {
   const img = useImg(item.src);
+
   if (!img) return null;
+
   return (
     <KImage
       id={item.id}
@@ -70,6 +83,7 @@ function StickerImage({ item, onSelect, onCommit }: NodeProps) {
       onDragEnd={(e) => onCommit({ x: e.target.x(), y: e.target.y() })}
       onTransformEnd={(e) => {
         const n = e.target;
+
         onCommit({
           x: n.x(),
           y: n.y(),
@@ -102,6 +116,7 @@ function TextNode({ item, onSelect, onCommit }: NodeProps) {
       onDragEnd={(e) => onCommit({ x: e.target.x(), y: e.target.y() })}
       onTransformEnd={(e) => {
         const n = e.target;
+
         onCommit({
           x: n.x(),
           y: n.y(),
@@ -129,20 +144,22 @@ export default function EditorScreen({
 }) {
   const { stickers, backgrounds } = useAssets();
   const { categories } = useStickerCategories();
+
   const [items, setItems] = useState<Item[]>([]);
   const [background, setBackground] = useState<Background>(design.background);
   const [filterId, setFilterId] = useState("original");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(
+    null,
+  );
   const [tab, setTab] = useState<Tab>("stickers");
   const [stickerCat, setStickerCat] = useState("");
-  useEffect(() => {
-    if (categories.length === 0) return;
 
-    if (!categories.some((c) => c.id === stickerCat)) {
-      setStickerCat(categories[0].id);
-    }
-  }, [categories, stickerCat]);
   const [canvases, setCanvases] = useState<HTMLCanvasElement[]>([]);
+  const [photoAdjustments, setPhotoAdjustments] = useState<PhotoAdjustment[]>(
+    () => photos.map(() => ({ x: 0, y: 0, zoom: 1 })),
+  );
+
   const [fontsReady, setFontsReady] = useState(false);
   const [scale, setScale] = useState(0.4);
   const [spirals, setSpirals] = useState<string[]>([]);
@@ -155,31 +172,68 @@ export default function EditorScreen({
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const isColor = background.type === "color";
+
   const patternImg =
     background.type === "pattern" ? makePattern(background.value) : null;
+
   const bgImg = useImg(background.type === "image" ? background.value : null);
+
   const frameImg = useImg(design.frameUrl);
   const contrast = isDark(background) ? "#FFFFFF" : "#000000";
 
+  useEffect(() => {
+    if (categories.length === 0) return;
+
+    if (!categories.some((c) => c.id === stickerCat)) {
+      setStickerCat(categories[0].id);
+    }
+  }, [categories, stickerCat]);
+
   const snap = () => {
-    history.current.push({ items, background, filterId });
-    if (history.current.length > 50) history.current.shift();
+    history.current.push({
+      items,
+      background,
+      filterId,
+      photoAdjustments,
+    });
+
+    if (history.current.length > 50) {
+      history.current.shift();
+    }
   };
+
   const undo = () => {
     const s = history.current.pop();
+
     if (!s) return;
+
     setItems(s.items);
     setBackground(s.background);
     setFilterId(s.filterId);
+    setPhotoAdjustments(s.photoAdjustments ?? []);
     setSelectedId(null);
+    setSelectedPhotoIndex(null);
   };
+
   const patchItem = (id: string, p: Partial<Item>, record = true) => {
     if (record) snap();
+
     setItems((cur) => cur.map((i) => (i.id === id ? { ...i, ...p } : i)));
   };
+
+  const updatePhoto = (index: number, changes: Partial<PhotoAdjustment>) => {
+    setPhotoAdjustments((current) =>
+      current.map((photo, i) =>
+        i === index ? { ...photo, ...changes } : photo,
+      ),
+    );
+  };
+
   const removeSelected = () => {
     if (!selectedId) return;
+
     snap();
+
     setItems((cur) => cur.filter((i) => i.id !== selectedId));
     setSelectedId(null);
   };
@@ -191,39 +245,58 @@ export default function EditorScreen({
       .catch(() => setFontsReady(true));
   }, []);
 
-  // Espirales (sticker del logo en negro y blanco)
+  // Espirales
   useEffect(() => {
     Promise.all([makeSpiral([0, 0, 0]), makeSpiral([255, 255, 255])])
       .then(setSpirals)
       .catch(() => {});
   }, []);
 
-  // Escala del lienzo según la pantalla
+  // Escala del lienzo
   useEffect(() => {
-    const f = () =>
+    const f = () => {
       setScale(
         Math.min(
           (window.innerHeight - 180) / design.height,
           (window.innerWidth * 0.5) / design.width,
         ),
       );
+    };
+
     f();
+
     window.addEventListener("resize", f);
+
     return () => window.removeEventListener("resize", f);
   }, [design]);
 
-  // Fotos recortadas + filtro
+  // Cargar fotografías originales con sus filtros
   useEffect(() => {
     let ok = true;
+
     Promise.all(
-      design.slots.map((s, i) => renderPhoto(photos[i], s, filterId)),
-    ).then((c) => ok && setCanvases(c));
+      design.slots.map((slot, i) =>
+        photos[i]
+          ? renderPhotoSource(photos[i], slot, filterId)
+          : Promise.resolve(document.createElement("canvas")),
+      ),
+    ).then((c) => {
+      if (ok) setCanvases(c);
+    });
+
     return () => {
       ok = false;
     };
   }, [design, photos, filterId]);
 
-  // Transformer sigue al elemento seleccionado
+  // Reiniciar ajustes cuando cambian las fotografías o el diseño
+  useEffect(() => {
+    setPhotoAdjustments(photos.map(() => ({ x: 0, y: 0, zoom: 1 })));
+
+    setSelectedPhotoIndex(null);
+  }, [design, photos]);
+
+  // Transformer
   useEffect(() => {
     const tr = trRef.current;
     const st = stageRef.current;
@@ -232,6 +305,7 @@ export default function EditorScreen({
 
     const updateTransformer = () => {
       const node = selectedId ? st.findOne("#" + selectedId) : null;
+
       tr.nodes(node ? [node] : []);
       tr.getLayer()?.batchDraw();
     };
@@ -243,11 +317,16 @@ export default function EditorScreen({
     return () => cancelAnimationFrame(frame);
   }, [selectedId, items]);
 
-  const center = { x: design.width / 2 - 80, y: design.height / 2 - 80 };
+  const center = {
+    x: design.width / 2 - 80,
+    y: design.height / 2 - 80,
+  };
 
   const addGlyph = (text: string) => {
     snap();
+
     const long = text.length > 2;
+
     const it: Item = {
       id: nextId(),
       kind: "glyph",
@@ -261,14 +340,18 @@ export default function EditorScreen({
       fontFamily: long ? "Bebas Neue" : "Arial",
       fill: contrast,
     };
+
     setItems((c) => [...c, it]);
     setSelectedId(it.id);
+    setSelectedPhotoIndex(null);
   };
 
   const addImage = async (src: string) => {
     const img = await loadImage(src);
     const s = 220 / Math.max(img.width, img.height);
+
     snap();
+
     const it: Item = {
       id: nextId(),
       kind: "image",
@@ -279,12 +362,15 @@ export default function EditorScreen({
       scaleX: s,
       scaleY: s,
     };
+
     setItems((c) => [...c, it]);
     setSelectedId(it.id);
+    setSelectedPhotoIndex(null);
   };
 
   const addText = () => {
     snap();
+
     const it: Item = {
       id: nextId(),
       kind: "text",
@@ -298,8 +384,10 @@ export default function EditorScreen({
       fontSize: 100,
       fill: contrast,
     };
+
     setItems((c) => [...c, it]);
     setSelectedId(it.id);
+    setSelectedPhotoIndex(null);
     setTab("texto");
   };
 
@@ -307,14 +395,22 @@ export default function EditorScreen({
     snap();
     setBackground(b);
   };
+
   const setFilter = (id: string) => {
     snap();
     setFilterId(id);
   };
 
   const deselect = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-    if (e.target === e.target.getStage() || e.target.hasName("bg"))
+    if (e.target === e.target.getStage() || e.target.hasName("bg")) {
       setSelectedId(null);
+      setSelectedPhotoIndex(null);
+    }
+  };
+
+  const selectPhoto = (index: number) => {
+    setSelectedId(null);
+    setSelectedPhotoIndex(index);
   };
 
   const finish = useCallback(async () => {
@@ -322,19 +418,32 @@ export default function EditorScreen({
 
     setExporting(true);
     setSelectedId(null);
+    setSelectedPhotoIndex(null);
+
     trRef.current?.nodes([]);
     trRef.current?.getLayer()?.draw();
 
-    const raw = stageRef.current!.toDataURL({
+    const stage = stageRef.current;
+
+    if (!stage) {
+      setExporting(false);
+      return;
+    }
+
+    const raw = stage.toDataURL({
       pixelRatio: 1 / scale,
       mimeType: "image/png",
     });
 
-    onDone(await normalizePng(raw, design.width, design.height));
+    const png = await normalizePng(raw, design.width, design.height);
+
+    onDone(png);
   }, [exporting, scale, onDone, design.width, design.height]);
 
   useEffect(() => {
-    if (!timeExpired || exporting || autoFinishStarted.current) return;
+    if (!timeExpired || exporting || autoFinishStarted.current) {
+      return;
+    }
 
     const frame = window.requestAnimationFrame(() => {
       if (autoFinishStarted.current) return;
@@ -391,6 +500,7 @@ export default function EditorScreen({
               }
               fillPriority={isColor ? "color" : "pattern"}
             />
+
             {bgImg && (
               <KImage
                 name="bg"
@@ -399,17 +509,72 @@ export default function EditorScreen({
                 height={design.height}
               />
             )}
-            {canvases.map((c, i) => (
-              <KImage
-                key={i}
-                image={c}
-                x={design.slots[i].x}
-                y={design.slots[i].y}
-                width={design.slots[i].w}
-                height={design.slots[i].h}
-                listening={false}
-              />
-            ))}
+
+            {/* Fotografías ajustables */}
+            {canvases.map((c, i) => {
+              const slot = design.slots[i];
+
+              if (!slot || !c.width || !c.height) return null;
+
+              const adjustment = photoAdjustments[i] ?? {
+                x: 0,
+                y: 0,
+                zoom: 1,
+              };
+
+              const photoScale =
+                Math.max(slot.w / c.width, slot.h / c.height) * adjustment.zoom;
+
+              const baseX = (slot.w - c.width * photoScale) / 2;
+
+              const baseY = (slot.h - c.height * photoScale) / 2;
+
+              return (
+                <Group
+                  key={i}
+                  x={slot.x}
+                  y={slot.y}
+                  clipX={0}
+                  clipY={0}
+                  clipWidth={slot.w}
+                  clipHeight={slot.h}
+                >
+                  <KImage
+                    image={c}
+                    x={baseX + adjustment.x}
+                    y={baseY + adjustment.y}
+                    width={c.width}
+                    height={c.height}
+                    scaleX={photoScale}
+                    scaleY={photoScale}
+                    draggable
+                    onClick={() => selectPhoto(i)}
+                    onTap={() => selectPhoto(i)}
+                    onDragStart={() => {
+                      snap();
+                      selectPhoto(i);
+                    }}
+                    onDragEnd={(e) => {
+                      const minX = slot.w - c.width * photoScale;
+
+                      const minY = slot.h - c.height * photoScale;
+
+                      const x = Math.min(0, Math.max(minX, e.target.x()));
+
+                      const y = Math.min(0, Math.max(minY, e.target.y()));
+
+                      e.target.position({ x, y });
+
+                      updatePhoto(i, {
+                        x: x - baseX,
+                        y: y - baseY,
+                      });
+                    }}
+                  />
+                </Group>
+              );
+            })}
+
             {frameImg && (
               <KImage
                 image={frameImg}
@@ -418,6 +583,7 @@ export default function EditorScreen({
                 listening={false}
               />
             )}
+
             {!frameImg && (
               <KText
                 text="PUNTO CURLY"
@@ -431,23 +597,31 @@ export default function EditorScreen({
                 listening={false}
               />
             )}
+
             {items.map((it) =>
               it.kind === "image" ? (
                 <StickerImage
                   key={it.id}
                   item={it}
-                  onSelect={() => setSelectedId(it.id)}
+                  onSelect={() => {
+                    setSelectedId(it.id);
+                    setSelectedPhotoIndex(null);
+                  }}
                   onCommit={(p) => patchItem(it.id, p)}
                 />
               ) : (
                 <TextNode
                   key={it.id}
                   item={it}
-                  onSelect={() => setSelectedId(it.id)}
+                  onSelect={() => {
+                    setSelectedId(it.id);
+                    setSelectedPhotoIndex(null);
+                  }}
                   onCommit={(p) => patchItem(it.id, p)}
                 />
               ),
             )}
+
             <Transformer
               ref={trRef}
               rotateEnabled
@@ -479,28 +653,107 @@ export default function EditorScreen({
           ))}
         </div>
 
+        {/* Controles de posición y zoom de fotografías */}
+        {selectedPhotoIndex !== null && (
+          <div className="photo-adjust-controls">
+            <label>AJUSTAR FOTO {selectedPhotoIndex + 1}</label>
+
+            <div className="row">
+              <button
+                className="btn ghost small"
+                onClick={() => {
+                  snap();
+
+                  updatePhoto(selectedPhotoIndex, {
+                    zoom: Math.max(
+                      1,
+                      (photoAdjustments[selectedPhotoIndex]?.zoom ?? 1) - 0.1,
+                    ),
+                  });
+                }}
+              >
+                −
+              </button>
+
+              <input
+                type="range"
+                min="1"
+                max="3"
+                step="0.05"
+                value={photoAdjustments[selectedPhotoIndex]?.zoom ?? 1}
+                onPointerDown={snap}
+                onChange={(e) =>
+                  updatePhoto(selectedPhotoIndex, {
+                    zoom: Number(e.target.value),
+                  })
+                }
+              />
+
+              <button
+                className="btn ghost small"
+                onClick={() => {
+                  snap();
+
+                  updatePhoto(selectedPhotoIndex, {
+                    zoom: Math.min(
+                      3,
+                      (photoAdjustments[selectedPhotoIndex]?.zoom ?? 1) + 0.1,
+                    ),
+                  });
+                }}
+              >
+                +
+              </button>
+            </div>
+
+            <button
+              className="btn ghost small"
+              onClick={() => {
+                snap();
+
+                updatePhoto(selectedPhotoIndex, {
+                  x: 0,
+                  y: 0,
+                  zoom: 1,
+                });
+              }}
+            >
+              RESTABLECER FOTO
+            </button>
+          </div>
+        )}
+
         <div className="panel-body">
           {tab === "fondo" &&
             (design.backgroundEditable ? (
               <>
                 <label>Colores</label>
+
                 <div className="chips">
                   {COLORS.map((c) => (
                     <button
                       key={c}
-                      className={`swatch ${background.type === "color" && background.value === c ? "active" : ""}`}
+                      className={`swatch ${
+                        background.type === "color" && background.value === c
+                          ? "active"
+                          : ""
+                      }`}
                       style={{ background: c }}
                       onClick={() => setBg({ type: "color", value: c })}
                       aria-label={c}
                     />
                   ))}
                 </div>
+
                 <label>Patrones</label>
+
                 <div className="chips">
                   {PATTERN_IDS.map((p) => (
                     <button
                       key={p}
-                      className={`thumb ${background.value === p ? "active" : ""}`}
+                      className={`thumb ${
+                        background.value === p ? "active" : ""
+                      }`}
                       onClick={() => setBg({ type: "pattern", value: p })}
                       style={{
                         backgroundImage: `url(${makePattern(p).toDataURL()})`,
@@ -510,9 +763,11 @@ export default function EditorScreen({
                     />
                   ))}
                 </div>
+
                 {backgrounds.length > 0 && (
                   <>
                     <label>Diseños</label>
+
                     <div className="chips">
                       {backgrounds.map((b) => (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -521,7 +776,12 @@ export default function EditorScreen({
                           className="thumb"
                           src={b.url}
                           alt={b.name}
-                          onClick={() => setBg({ type: "image", value: b.url })}
+                          onClick={() =>
+                            setBg({
+                              type: "image",
+                              value: b.url,
+                            })
+                          }
                         />
                       ))}
                     </div>
@@ -547,6 +807,7 @@ export default function EditorScreen({
                   </button>
                 ))}
               </div>
+
               <div className="chips">
                 {(GLYPHS[stickerCat] ?? []).map((g) => (
                   <button
@@ -554,7 +815,10 @@ export default function EditorScreen({
                     className="chip glyph"
                     style={
                       g.length > 2
-                        ? { fontFamily: "Bebas Neue", fontSize: 24 }
+                        ? {
+                            fontFamily: "Bebas Neue",
+                            fontSize: 24,
+                          }
                         : undefined
                     }
                     onClick={() => addGlyph(g)}
@@ -562,6 +826,7 @@ export default function EditorScreen({
                     {g}
                   </button>
                 ))}
+
                 {stickerCat === "punto-curly" &&
                   spirals.map((s, i) => (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -571,9 +836,12 @@ export default function EditorScreen({
                       src={s}
                       alt="Espiral"
                       onClick={() => addImage(s)}
-                      style={{ background: i === 0 ? "#ddd" : "#222" }}
+                      style={{
+                        background: i === 0 ? "#ddd" : "#222",
+                      }}
                     />
                   ))}
+
                 {stickerImgs.map((s) => (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -585,6 +853,7 @@ export default function EditorScreen({
                   />
                 ))}
               </div>
+
               {colorRow}
             </>
           )}
@@ -594,6 +863,7 @@ export default function EditorScreen({
               <button className="btn" onClick={addText}>
                 + AGREGAR TEXTO
               </button>
+
               {selected && selected.kind === "text" && (
                 <>
                   <input
@@ -605,20 +875,26 @@ export default function EditorScreen({
                       patchItem(selected.id, { text: e.target.value }, false)
                     }
                   />
+
                   <div className="chips">
                     {FONTS.map((f) => (
                       <button
                         key={f}
-                        className={`chip ${selected.fontFamily === f ? "active" : ""}`}
+                        className={`chip ${
+                          selected.fontFamily === f ? "active" : ""
+                        }`}
                         style={{ fontFamily: f }}
                         onClick={() =>
-                          patchItem(selected.id, { fontFamily: f })
+                          patchItem(selected.id, {
+                            fontFamily: f,
+                          })
                         }
                       >
                         {f.split(" ")[0]}
                       </button>
                     ))}
                   </div>
+
                   <label>
                     Tamaño
                     <input
@@ -630,15 +906,19 @@ export default function EditorScreen({
                       onChange={(e) =>
                         patchItem(
                           selected.id,
-                          { fontSize: Number(e.target.value) },
+                          {
+                            fontSize: Number(e.target.value),
+                          },
                           false,
                         )
                       }
                     />
                   </label>
+
                   {colorRow}
                 </>
               )}
+
               {!selected || selected.kind !== "text" ? (
                 <p>Agrega un texto o toca uno para editarlo.</p>
               ) : null}
@@ -664,6 +944,7 @@ export default function EditorScreen({
           <button className="btn ghost small" onClick={undo}>
             ↶ DESHACER
           </button>
+
           <button
             className="btn ghost small"
             disabled={!selected}
@@ -671,6 +952,7 @@ export default function EditorScreen({
           >
             🗑 ELIMINAR
           </button>
+
           <button className="btn" disabled={exporting} onClick={finish}>
             {exporting ? "CREANDO…" : "LISTO →"}
           </button>
