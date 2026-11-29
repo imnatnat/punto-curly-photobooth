@@ -778,46 +778,6 @@ export default function EditorScreen({
                   </>
                 )}
               </section>
-
-              <section>
-                <label>COLOR DEL FONDO</label>
-
-                <div className="chips">
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      className={`swatch ${
-                        background.type === "color" && background.value === c
-                          ? "active"
-                          : ""
-                      }`}
-                      style={{ background: c }}
-                      onClick={() => setBg({ type: "color", value: c })}
-                      aria-label={`Fondo ${c}`}
-                    />
-                  ))}
-                </div>
-              </section>
-
-              <section>
-                <label>PATRONES</label>
-
-                <div className="chips">
-                  {PATTERN_IDS.map((p) => (
-                    <button
-                      key={p}
-                      className={`chip ${
-                        background.type === "pattern" && background.value === p
-                          ? "active"
-                          : ""
-                      }`}
-                      onClick={() => setBg({ type: "pattern", value: p })}
-                    >
-                      {p.replaceAll("-", " ").toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              </section>
             </>
           )}
 
