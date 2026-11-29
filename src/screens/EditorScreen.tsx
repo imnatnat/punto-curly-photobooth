@@ -686,10 +686,27 @@ export default function EditorScreen({
 
         <div className="panel-body">
           {tab === "ajustes" && (
-            <section className="photo-adjust-controls">
+            <section
+  style={{
+    display: "flex",
+    flexDirection: "column",
+    gap: "32px",
+    padding: "20px 12px",
+    width: "100%",
+    boxSizing: "border-box",
+  }}
+>
               <label className="photo-adjust-title">AJUSTAR FOTOGRAFÍAS</label>
 
-              <div className="photo-select-row">
+              <div
+  className="photo-select-row"
+  style={{
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "16px",
+    marginBottom: "8px",
+  }}
+>
                 {photos.map((_, i) => (
                   <button
                     key={i}
@@ -705,8 +722,23 @@ export default function EditorScreen({
 
               {selectedPhotoIndex !== null && (
                 <>
-                  <div className="photo-zoom-container">
-                    <label className="photo-zoom-label">
+                  <div
+  className="photo-zoom-container"
+  style={{
+    display: "flex",
+    flexDirection: "column",
+    gap: "18px",
+  }}
+>
+                    <div
+  className="photo-zoom-row"
+  style={{
+    display: "flex",
+    alignItems: "center",
+    gap: "16px",
+    width: "100%",
+  }}
+>
                       ZOOM:{" "}
                       {(
                         photoAdjustments[selectedPhotoIndex]?.zoom ?? 1
@@ -765,6 +797,7 @@ export default function EditorScreen({
                         y: 0,
                         zoom: 1,
                       });
+                      
                     }}
                   >
                     CENTRAR Y RESTABLECER
