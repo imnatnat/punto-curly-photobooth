@@ -81,10 +81,6 @@ export default function ShareScreen({
       <img className="qr" src={qr} alt="Código QR de descarga" />
       <p>TU ENLACE ESTARÁ DISPONIBLE 24 HORAS</p>
       <div className="row">
-        <div className="disabled-field">WHATSAPP — PRÓXIMAMENTE</div>
-        <div className="disabled-field">CORREO — PRÓXIMAMENTE</div>
-      </div>
-      <div className="row">
         <button
           className="btn ghost small"
           onClick={() => setLeft((l) => l + 30)}
