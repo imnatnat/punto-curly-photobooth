@@ -1,15 +1,11 @@
 "use client";
+
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Design } from "@/types";
 import { useDesigns } from "@/features/layouts/useDesigns";
 import { useTheme } from "@/lib/theme";
 import { unlockAudio, playTick } from "@/lib/sound";
-useEffect(() => {
-  if (left > 0 && left <= 10) {
-    playTick();
-  }
-}, [left]);
 import StartScreen from "@/screens/StartScreen";
 import LayoutSelectScreen from "@/screens/LayoutSelectScreen";
 import CameraScreen from "@/screens/CameraScreen";
@@ -21,6 +17,7 @@ const EditorScreen = dynamic(() => import("@/screens/EditorScreen"), {
 });
 
 type Screen = "start" | "layout" | "camera" | "editor" | "result" | "share";
+
 const SESSION_SECONDS = 180;
 
 export default function Photobooth() {
@@ -70,6 +67,12 @@ export default function Photobooth() {
     return () => clearInterval(t);
   }, [deadline, screen, reset]);
 
+  useEffect(() => {
+    if (left > 0 && left <= 10) {
+      playTick();
+    }
+  }, [left]);
+
   const start = () => {
     unlockAudio();
     setTimeExpired(false);
@@ -89,6 +92,7 @@ export default function Photobooth() {
           <button className="btn ghost small" onClick={reset}>
             ✕ CANCELAR
           </button>
+
           <div
             className={`timer ${left <= 30 && left > 0 ? "timer-alert" : ""}`}
           >
