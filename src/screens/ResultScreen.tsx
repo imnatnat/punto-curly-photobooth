@@ -21,6 +21,7 @@ export default function ResultScreen({
     playPrint();
 
     const t = setTimeout(() => setPrinted(true), 5000);
+
     return () => clearTimeout(t);
   }, []);
 
