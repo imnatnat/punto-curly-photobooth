@@ -52,19 +52,54 @@ export function playShutter() {
 
 export function playPrint() {
   const c = ac();
-  const o = c.createOscillator();
-  const g = c.createGain();
+  const now = c.currentTime;
 
-  o.type = "sawtooth";
-  o.frequency.setValueAtTime(150, c.currentTime);
-  o.frequency.linearRampToValueAtTime(85, c.currentTime + 1.4);
+  // Activación mecánica
+  const clickOsc = c.createOscillator();
+  const clickGain = c.createGain();
 
-  g.gain.setValueAtTime(0.001, c.currentTime);
-  g.gain.linearRampToValueAtTime(0.045, c.currentTime + 0.1);
-  g.gain.setValueAtTime(0.045, c.currentTime + 1.1);
-  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.5);
+  clickOsc.type = "triangle";
+  clickOsc.frequency.setValueAtTime(180, now);
+  clickOsc.frequency.exponentialRampToValueAtTime(65, now + 0.09);
 
-  o.connect(g).connect(c.destination);
-  o.start();
-  o.stop(c.currentTime + 1.5);
+  clickGain.gain.setValueAtTime(0.001, now);
+  clickGain.gain.linearRampToValueAtTime(0.12, now + 0.01);
+  clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+  clickOsc.connect(clickGain).connect(c.destination);
+  clickOsc.start(now);
+  clickOsc.stop(now + 0.13);
+
+  // Motor suave de impresión
+  const motor = c.createOscillator();
+  const motorGain = c.createGain();
+
+  motor.type = "sawtooth";
+  motor.frequency.setValueAtTime(95, now + 0.15);
+  motor.frequency.linearRampToValueAtTime(72, now + 3.2);
+
+  motorGain.gain.setValueAtTime(0.001, now + 0.15);
+  motorGain.gain.linearRampToValueAtTime(0.025, now + 0.4);
+  motorGain.gain.setValueAtTime(0.025, now + 2.7);
+  motorGain.gain.exponentialRampToValueAtTime(0.001, now + 3.3);
+
+  motor.connect(motorGain).connect(c.destination);
+  motor.start(now + 0.15);
+  motor.stop(now + 3.35);
+
+  // Pequeño clic al terminar
+  const finish = c.createOscillator();
+  const finishGain = c.createGain();
+
+  finish.type = "triangle";
+  finish.frequency.setValueAtTime(130, now + 3.35);
+  finish.frequency.exponentialRampToValueAtTime(55, now + 3.48);
+
+  finishGain.gain.setValueAtTime(0.001, now + 3.35);
+  finishGain.gain.linearRampToValueAtTime(0.08, now + 3.37);
+  finishGain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
+
+  finish.connect(finishGain).connect(c.destination);
+  finish.start(now + 3.35);
+  finish.stop(now + 3.51);
 }

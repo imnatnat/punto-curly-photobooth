@@ -14,7 +14,7 @@ export default function ShareScreen({
 }) {
   const [state, setState] = useState<"saving" | "ok" | "error">("saving");
   const [qr, setQr] = useState("");
-  const [left, setLeft] = useState(90);
+  const [left, setLeft] = useState(45);
   const started = useRef(false);
 
   const save = useCallback(async () => {
