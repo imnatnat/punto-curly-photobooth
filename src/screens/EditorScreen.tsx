@@ -684,7 +684,7 @@ export default function EditorScreen({
           ))}
         </div>
 
-        <div className="panel-body photo-adjust-controls">
+        <div className="panel-body">
           {tab === "ajustes" && (
             <section className="photo-adjust-controls">
               <label className="photo-adjust-title">AJUSTAR FOTOGRAFÍAS</label>
