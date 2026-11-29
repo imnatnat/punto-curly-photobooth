@@ -20,7 +20,7 @@ export default function ResultScreen({
   useEffect(() => {
     playPrint();
 
-    const t = setTimeout(() => setPrinted(true), 5000);
+    const t = setTimeout(() => setPrinted(true), 4000);
 
     return () => clearTimeout(t);
   }, []);
