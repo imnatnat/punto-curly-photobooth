@@ -1,21 +1,33 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import { loadImage } from "./render";
 
 export function useImg(src?: string | null) {
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [loaded, setLoaded] = useState<{
+    src: string;
+    image: HTMLImageElement;
+  } | null>(null);
+
   useEffect(() => {
-    if (!src) {
-      setImg(null);
-      return;
-    }
-    let ok = true;
+    if (!src) return;
+
+    let active = true;
+
     loadImage(src)
-      .then((i) => ok && setImg(i))
-      .catch(() => ok && setImg(null));
+      .then((image) => {
+        if (active) {
+          setLoaded({ src, image });
+        }
+      })
+      .catch(() => {
+        // La imagen no está disponible.
+      });
+
     return () => {
-      ok = false;
+      active = false;
     };
   }, [src]);
-  return img;
+
+  return src && loaded?.src === src ? loaded.image : null;
 }

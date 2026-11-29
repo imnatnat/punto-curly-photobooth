@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { cleanupExpired } from "@/features/storage/cleanup";
 
-export const runtime = "nodejs";
-
 export async function POST(req: Request) {
   const form = await req.formData();
   const file = form.get("file");

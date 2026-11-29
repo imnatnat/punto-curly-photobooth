@@ -1,7 +1,39 @@
 import type { Metadata, Viewport } from "next";
+import {
+  Bebas_Neue,
+  Pacifico,
+  Playfair_Display,
+  Space_Mono,
+} from "next/font/google";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "Punto Curly Photobooth" };
+const bebasNeue = Bebas_Neue({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-bebas-neue",
+});
+
+const pacifico = Pacifico({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-pacifico",
+});
+
+const playfairDisplay = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-playfair-display",
+});
+
+const spaceMono = Space_Mono({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-space-mono",
+});
+
+export const metadata: Metadata = {
+  title: "Punto Curly Photobooth",
+};
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -16,19 +48,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin=""
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Pacifico&family=Playfair+Display&family=Space+Mono&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body>{children}</body>
+      <body
+        className={`${bebasNeue.variable} ${pacifico.variable} ${playfairDisplay.variable} ${spaceMono.variable}`}
+      >
+        {children}
+      </body>
     </html>
   );
 }

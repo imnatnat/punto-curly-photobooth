@@ -1,5 +1,9 @@
 export type Slot = { x: number; y: number; w: number; h: number };
-export type Background = { type: "color" | "pattern" | "image"; value: string };
+
+export type Background = {
+  type: "color" | "pattern" | "image";
+  value: string;
+};
 
 export interface Design {
   id: string;
@@ -10,7 +14,7 @@ export interface Design {
   slots: Slot[];
   background: Background;
   backgroundEditable: boolean;
-  frameUrl?: string; // PNG con ventanas transparentes (arte del marco)
+  frameUrl: string;
 }
 
 export interface Item {
@@ -34,7 +38,5 @@ export interface Snapshot {
   filterId: string;
 }
 
-// Cuántas fotos se toman: el diseño de 1 foto toma 2 para elegir
-export const shotsFor = (d: Design) => (d.category === 1 ? 2 : d.category);
-export const slotFor = (d: Design, i: number) =>
-  d.slots[Math.min(i, d.slots.length - 1)];
+export const shotsFor = (design: Design) => design.slots.length;
+export const slotFor = (design: Design, index: number) => design.slots[index];

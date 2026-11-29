@@ -1,0 +1,644 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  Stage,
+  Layer,
+  Rect,
+  Image as KImage,
+  Text as KText,
+  Transformer,
+} from "react-konva";
+import type Konva from "konva";
+import type { Design, Item, Background, Snapshot } from "@/types";
+import {
+  COLORS,
+  TEXT_COLORS,
+  FONTS,
+  PATTERN_IDS,
+  GLYPHS,
+  STICKER_CATEGORIES,
+} from "@/config/layouts";
+import { FILTERS } from "@/features/editor/filters";
+import { makePattern } from "@/features/editor/patterns";
+import {
+  renderPhoto,
+  loadImage,
+  makeSpiral,
+  normalizePng,
+} from "@/features/editor/render";
+import { useImg } from "@/features/editor/useImg";
+import { useAssets } from "@/features/stickers/useAssets";
+
+let counter = 0;
+const nextId = () => `it${++counter}`;
+
+function isDark(bg: Background): boolean {
+  if (bg.type === "pattern") return bg.value.endsWith("dark");
+  if (bg.type === "color") {
+    const h = bg.value.replace("#", "");
+    const r = parseInt(h.slice(0, 2), 16),
+      g = parseInt(h.slice(2, 4), 16),
+      b = parseInt(h.slice(4, 6), 16);
+    return r * 0.299 + g * 0.587 + b * 0.114 < 140;
+  }
+  return true;
+}
+
+interface NodeProps {
+  item: Item;
+  onSelect: () => void;
+  onCommit: (p: Partial<Item>) => void;
+}
+
+function StickerImage({ item, onSelect, onCommit }: NodeProps) {
+  const img = useImg(item.src);
+  if (!img) return null;
+  return (
+    <KImage
+      id={item.id}
+      image={img}
+      width={img.width}
+      height={img.height}
+      x={item.x}
+      y={item.y}
+      rotation={item.rotation}
+      scaleX={item.scaleX}
+      scaleY={item.scaleY}
+      draggable
+      onClick={onSelect}
+      onTap={onSelect}
+      onDragStart={onSelect}
+      onDragEnd={(e) => onCommit({ x: e.target.x(), y: e.target.y() })}
+      onTransformEnd={(e) => {
+        const n = e.target;
+        onCommit({
+          x: n.x(),
+          y: n.y(),
+          rotation: n.rotation(),
+          scaleX: n.scaleX(),
+          scaleY: n.scaleY(),
+        });
+      }}
+    />
+  );
+}
+
+function TextNode({ item, onSelect, onCommit }: NodeProps) {
+  return (
+    <KText
+      id={item.id}
+      text={item.text}
+      fontFamily={item.fontFamily}
+      fontSize={item.fontSize}
+      fill={item.fill}
+      x={item.x}
+      y={item.y}
+      rotation={item.rotation}
+      scaleX={item.scaleX}
+      scaleY={item.scaleY}
+      draggable
+      onClick={onSelect}
+      onTap={onSelect}
+      onDragStart={onSelect}
+      onDragEnd={(e) => onCommit({ x: e.target.x(), y: e.target.y() })}
+      onTransformEnd={(e) => {
+        const n = e.target;
+        onCommit({
+          x: n.x(),
+          y: n.y(),
+          rotation: n.rotation(),
+          scaleX: n.scaleX(),
+          scaleY: n.scaleY(),
+        });
+      }}
+    />
+  );
+}
+
+type Tab = "fondo" | "stickers" | "texto" | "filtros";
+
+export default function EditorScreen({
+  design,
+  photos,
+  onDone,
+}: {
+  design: Design;
+  photos: string[];
+  onDone: (png: string) => void;
+}) {
+  const { stickers, backgrounds } = useAssets();
+  const [items, setItems] = useState<Item[]>([]);
+  const [background, setBackground] = useState<Background>(design.background);
+  const [filterId, setFilterId] = useState("original");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("stickers");
+  const [stickerCat, setStickerCat] = useState("corazones");
+  const [canvases, setCanvases] = useState<HTMLCanvasElement[]>([]);
+  const [fontsReady, setFontsReady] = useState(false);
+  const [scale, setScale] = useState(0.4);
+  const [spirals, setSpirals] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
+
+  const history = useRef<Snapshot[]>([]);
+  const stageRef = useRef<Konva.Stage>(null);
+  const trRef = useRef<Konva.Transformer>(null);
+
+  const selected = items.find((i) => i.id === selectedId) ?? null;
+  const isColor = background.type === "color";
+  const patternImg =
+    background.type === "pattern" ? makePattern(background.value) : null;
+  const bgImg = useImg(background.type === "image" ? background.value : null);
+  const frameImg = useImg(design.frameUrl);
+  const contrast = isDark(background) ? "#FFFFFF" : "#000000";
+
+  const snap = () => {
+    history.current.push({ items, background, filterId });
+    if (history.current.length > 50) history.current.shift();
+  };
+  const undo = () => {
+    const s = history.current.pop();
+    if (!s) return;
+    setItems(s.items);
+    setBackground(s.background);
+    setFilterId(s.filterId);
+    setSelectedId(null);
+  };
+  const patchItem = (id: string, p: Partial<Item>, record = true) => {
+    if (record) snap();
+    setItems((cur) => cur.map((i) => (i.id === id ? { ...i, ...p } : i)));
+  };
+  const removeSelected = () => {
+    if (!selectedId) return;
+    snap();
+    setItems((cur) => cur.filter((i) => i.id !== selectedId));
+    setSelectedId(null);
+  };
+
+  // Fuentes
+  useEffect(() => {
+    Promise.all(FONTS.map((f) => document.fonts.load(`60px "${f}"`)))
+      .then(() => setFontsReady(true))
+      .catch(() => setFontsReady(true));
+  }, []);
+
+  // Espirales (sticker del logo en negro y blanco)
+  useEffect(() => {
+    Promise.all([makeSpiral([0, 0, 0]), makeSpiral([255, 255, 255])])
+      .then(setSpirals)
+      .catch(() => {});
+  }, []);
+
+  // Escala del lienzo según la pantalla
+  useEffect(() => {
+    const f = () =>
+      setScale(
+        Math.min(
+          (window.innerHeight - 180) / design.height,
+          (window.innerWidth * 0.5) / design.width,
+        ),
+      );
+    f();
+    window.addEventListener("resize", f);
+    return () => window.removeEventListener("resize", f);
+  }, [design]);
+
+  // Fotos recortadas + filtro
+  useEffect(() => {
+    let ok = true;
+    Promise.all(
+      design.slots.map((s, i) => renderPhoto(photos[i], s, filterId)),
+    ).then((c) => ok && setCanvases(c));
+    return () => {
+      ok = false;
+    };
+  }, [design, photos, filterId]);
+
+  // Transformer sigue al elemento seleccionado
+  useEffect(() => {
+    const tr = trRef.current,
+      st = stageRef.current;
+    if (!tr || !st) return;
+    const node = selectedId ? st.findOne("#" + selectedId) : null;
+    tr.nodes(node ? [node] : []);
+    tr.getLayer()?.batchDraw();
+  }, [selectedId, items]);
+
+  const center = { x: design.width / 2 - 80, y: design.height / 2 - 80 };
+
+  const addGlyph = (text: string) => {
+    snap();
+    const long = text.length > 2;
+    const it: Item = {
+      id: nextId(),
+      kind: "glyph",
+      text,
+      x: long ? 60 : center.x,
+      y: center.y,
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      fontSize: long ? 70 : 130,
+      fontFamily: long ? "Bebas Neue" : "Arial",
+      fill: contrast,
+    };
+    setItems((c) => [...c, it]);
+    setSelectedId(it.id);
+  };
+
+  const addImage = async (src: string) => {
+    const img = await loadImage(src);
+    const s = 220 / Math.max(img.width, img.height);
+    snap();
+    const it: Item = {
+      id: nextId(),
+      kind: "image",
+      src,
+      x: center.x,
+      y: center.y,
+      rotation: 0,
+      scaleX: s,
+      scaleY: s,
+    };
+    setItems((c) => [...c, it]);
+    setSelectedId(it.id);
+  };
+
+  const addText = () => {
+    snap();
+    const it: Item = {
+      id: nextId(),
+      kind: "text",
+      text: "Tu texto",
+      x: 80,
+      y: design.height / 2,
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      fontFamily: FONTS[0],
+      fontSize: 100,
+      fill: contrast,
+    };
+    setItems((c) => [...c, it]);
+    setSelectedId(it.id);
+    setTab("texto");
+  };
+
+  const setBg = (b: Background) => {
+    snap();
+    setBackground(b);
+  };
+  const setFilter = (id: string) => {
+    snap();
+    setFilterId(id);
+  };
+
+  const deselect = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (e.target === e.target.getStage() || e.target.hasName("bg"))
+      setSelectedId(null);
+  };
+
+  const finish = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setSelectedId(null);
+    trRef.current?.nodes([]);
+    trRef.current?.getLayer()?.draw();
+    const raw = stageRef.current!.toDataURL({
+      pixelRatio: 1 / scale,
+      mimeType: "image/png",
+    });
+    onDone(await normalizePng(raw, design.width, design.height)); // exacto 600x1800
+  };
+
+  const colorRow =
+    selected && selected.kind !== "image" ? (
+      <div className="chips">
+        {TEXT_COLORS.map((c) => (
+          <button
+            key={c}
+            className={`swatch ${selected.fill === c ? "active" : ""}`}
+            style={{ background: c }}
+            onClick={() => patchItem(selected.id, { fill: c })}
+            aria-label={`Color ${c}`}
+          />
+        ))}
+      </div>
+    ) : null;
+
+  const stickerImgs = stickers.filter((s) => s.category === stickerCat);
+
+  return (
+    <div className="editor">
+      <div className="canvas-wrap">
+        <Stage
+          ref={stageRef}
+          key={String(fontsReady)}
+          width={design.width * scale}
+          height={design.height * scale}
+          scaleX={scale}
+          scaleY={scale}
+          onMouseDown={deselect}
+          onTouchStart={deselect}
+        >
+          <Layer>
+            <Rect
+              name="bg"
+              x={0}
+              y={0}
+              width={design.width}
+              height={design.height}
+              fill={isColor ? background.value : undefined}
+              fillPatternImage={
+                (patternImg ?? undefined) as unknown as
+                  | HTMLImageElement
+                  | undefined
+              }
+              fillPriority={isColor ? "color" : "pattern"}
+            />
+            {bgImg && (
+              <KImage
+                name="bg"
+                image={bgImg}
+                width={design.width}
+                height={design.height}
+              />
+            )}
+            {canvases.map((c, i) => (
+              <KImage
+                key={i}
+                image={c}
+                x={design.slots[i].x}
+                y={design.slots[i].y}
+                width={design.slots[i].w}
+                height={design.slots[i].h}
+                listening={false}
+              />
+            ))}
+            {frameImg && (
+              <KImage
+                image={frameImg}
+                width={design.width}
+                height={design.height}
+                listening={false}
+              />
+            )}
+            {!frameImg && (
+              <KText
+                text="PUNTO CURLY"
+                fontFamily="Bebas Neue"
+                fontSize={90}
+                fill={contrast}
+                x={0}
+                width={design.width}
+                align="center"
+                y={design.height - 170}
+                listening={false}
+              />
+            )}
+            {items.map((it) =>
+              it.kind === "image" ? (
+                <StickerImage
+                  key={it.id}
+                  item={it}
+                  onSelect={() => setSelectedId(it.id)}
+                  onCommit={(p) => patchItem(it.id, p)}
+                />
+              ) : (
+                <TextNode
+                  key={it.id}
+                  item={it}
+                  onSelect={() => setSelectedId(it.id)}
+                  onCommit={(p) => patchItem(it.id, p)}
+                />
+              ),
+            )}
+            <Transformer
+              ref={trRef}
+              rotateEnabled
+              keepRatio
+              enabledAnchors={[
+                "top-left",
+                "top-right",
+                "bottom-left",
+                "bottom-right",
+              ]}
+              anchorSize={26}
+              borderStrokeWidth={3}
+              rotateAnchorOffset={40}
+            />
+          </Layer>
+        </Stage>
+      </div>
+
+      <div className="panel">
+        <div className="chips">
+          {(["fondo", "stickers", "texto", "filtros"] as Tab[]).map((t) => (
+            <button
+              key={t}
+              className={`btn small tab ${tab === t ? "active" : ""}`}
+              onClick={() => setTab(t)}
+            >
+              {t.toUpperCase()}
+            </button>
+          ))}
+        </div>
+
+        <div className="panel-body">
+          {tab === "fondo" &&
+            (design.backgroundEditable ? (
+              <>
+                <label>Colores</label>
+                <div className="chips">
+                  {COLORS.map((c) => (
+                    <button
+                      key={c}
+                      className={`swatch ${background.type === "color" && background.value === c ? "active" : ""}`}
+                      style={{ background: c }}
+                      onClick={() => setBg({ type: "color", value: c })}
+                      aria-label={c}
+                    />
+                  ))}
+                </div>
+                <label>Patrones</label>
+                <div className="chips">
+                  {PATTERN_IDS.map((p) => (
+                    <button
+                      key={p}
+                      className={`thumb ${background.value === p ? "active" : ""}`}
+                      onClick={() => setBg({ type: "pattern", value: p })}
+                      style={{
+                        backgroundImage: `url(${makePattern(p).toDataURL()})`,
+                        backgroundSize: "40px",
+                      }}
+                      aria-label={p}
+                    />
+                  ))}
+                </div>
+                {backgrounds.length > 0 && (
+                  <>
+                    <label>Diseños</label>
+                    <div className="chips">
+                      {backgrounds.map((b) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={b.id}
+                          className="thumb"
+                          src={b.url}
+                          alt={b.name}
+                          onClick={() => setBg({ type: "image", value: b.url })}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <p>
+                ESTE DISEÑO TIENE FONDO FIJO. ¡DECÓRALO CON STICKERS Y TEXTO!
+              </p>
+            ))}
+
+          {tab === "stickers" && (
+            <>
+              <div className="chips">
+                {STICKER_CATEGORIES.map((c) => (
+                  <button
+                    key={c.id}
+                    className={`chip ${stickerCat === c.id ? "active" : ""}`}
+                    onClick={() => setStickerCat(c.id)}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <div className="chips">
+                {(GLYPHS[stickerCat] ?? []).map((g) => (
+                  <button
+                    key={g}
+                    className="chip glyph"
+                    style={
+                      g.length > 2
+                        ? { fontFamily: "Bebas Neue", fontSize: 24 }
+                        : undefined
+                    }
+                    onClick={() => addGlyph(g)}
+                  >
+                    {g}
+                  </button>
+                ))}
+                {stickerCat === "punto-curly" &&
+                  spirals.map((s, i) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={i}
+                      className="thumb"
+                      src={s}
+                      alt="Espiral"
+                      onClick={() => addImage(s)}
+                      style={{ background: i === 0 ? "#ddd" : "#222" }}
+                    />
+                  ))}
+                {stickerImgs.map((s) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={s.id}
+                    className="thumb"
+                    src={s.url}
+                    alt=""
+                    onClick={() => addImage(s.url)}
+                  />
+                ))}
+              </div>
+              {colorRow}
+            </>
+          )}
+
+          {tab === "texto" && (
+            <>
+              <button className="btn" onClick={addText}>
+                + AGREGAR TEXTO
+              </button>
+              {selected && selected.kind === "text" && (
+                <>
+                  <input
+                    className="input"
+                    value={selected.text ?? ""}
+                    onFocus={snap}
+                    onChange={(e) =>
+                      patchItem(selected.id, { text: e.target.value }, false)
+                    }
+                  />
+                  <div className="chips">
+                    {FONTS.map((f) => (
+                      <button
+                        key={f}
+                        className={`chip ${selected.fontFamily === f ? "active" : ""}`}
+                        style={{ fontFamily: f }}
+                        onClick={() =>
+                          patchItem(selected.id, { fontFamily: f })
+                        }
+                      >
+                        {f.split(" ")[0]}
+                      </button>
+                    ))}
+                  </div>
+                  <label>
+                    Tamaño
+                    <input
+                      type="range"
+                      min={30}
+                      max={250}
+                      value={selected.fontSize ?? 100}
+                      onPointerDown={snap}
+                      onChange={(e) =>
+                        patchItem(
+                          selected.id,
+                          { fontSize: Number(e.target.value) },
+                          false,
+                        )
+                      }
+                    />
+                  </label>
+                  {colorRow}
+                </>
+              )}
+              {!selected || selected.kind !== "text" ? (
+                <p>Agrega un texto o toca uno para editarlo.</p>
+              ) : null}
+            </>
+          )}
+
+          {tab === "filtros" && (
+            <div className="chips">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  className={`chip ${filterId === f.id ? "active" : ""}`}
+                  onClick={() => setFilter(f.id)}
+                >
+                  {f.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="row">
+          <button className="btn ghost small" onClick={undo}>
+            ↶ DESHACER
+          </button>
+          <button
+            className="btn ghost small"
+            disabled={!selected}
+            onClick={removeSelected}
+          >
+            🗑 ELIMINAR
+          </button>
+          <button className="btn" disabled={exporting} onClick={finish}>
+            {exporting ? "CREANDO…" : "LISTO →"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
