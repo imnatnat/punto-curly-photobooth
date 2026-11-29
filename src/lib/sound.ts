@@ -54,52 +54,34 @@ export function playPrint() {
   const c = ac();
   const now = c.currentTime;
 
-  // Activación mecánica
-  const clickOsc = c.createOscillator();
-  const clickGain = c.createGain();
+  const playNote = (
+    frequency: number,
+    start: number,
+    duration: number,
+    volume: number,
+    type: OscillatorType = "sine",
+  ) => {
+    const osc = c.createOscillator();
+    const gain = c.createGain();
 
-  clickOsc.type = "triangle";
-  clickOsc.frequency.setValueAtTime(180, now);
-  clickOsc.frequency.exponentialRampToValueAtTime(65, now + 0.09);
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, now + start);
 
-  clickGain.gain.setValueAtTime(0.001, now);
-  clickGain.gain.linearRampToValueAtTime(0.12, now + 0.01);
-  clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    gain.gain.setValueAtTime(0.001, now + start);
+    gain.gain.linearRampToValueAtTime(volume, now + start + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + start + duration);
 
-  clickOsc.connect(clickGain).connect(c.destination);
-  clickOsc.start(now);
-  clickOsc.stop(now + 0.13);
+    osc.connect(gain).connect(c.destination);
+    osc.start(now + start);
+    osc.stop(now + start + duration);
+  };
 
-  // Motor suave de impresión
-  const motor = c.createOscillator();
-  const motorGain = c.createGain();
+  // Destello inicial
+  playNote(1046.5, 0, 0.35, 0.09, "sine");
 
-  motor.type = "sawtooth";
-  motor.frequency.setValueAtTime(95, now + 0.15);
-  motor.frequency.linearRampToValueAtTime(72, now + 3.2);
+  // Brillo suave
+  playNote(1568, 0.18, 0.55, 0.045, "sine");
 
-  motorGain.gain.setValueAtTime(0.001, now + 0.15);
-  motorGain.gain.linearRampToValueAtTime(0.025, now + 0.4);
-  motorGain.gain.setValueAtTime(0.025, now + 2.7);
-  motorGain.gain.exponentialRampToValueAtTime(0.001, now + 3.3);
-
-  motor.connect(motorGain).connect(c.destination);
-  motor.start(now + 0.15);
-  motor.stop(now + 3.35);
-
-  // Pequeño clic al terminar
-  const finish = c.createOscillator();
-  const finishGain = c.createGain();
-
-  finish.type = "triangle";
-  finish.frequency.setValueAtTime(130, now + 3.35);
-  finish.frequency.exponentialRampToValueAtTime(55, now + 3.48);
-
-  finishGain.gain.setValueAtTime(0.001, now + 3.35);
-  finishGain.gain.linearRampToValueAtTime(0.08, now + 3.37);
-  finishGain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
-
-  finish.connect(finishGain).connect(c.destination);
-  finish.start(now + 3.35);
-  finish.stop(now + 3.51);
+  // Nota final delicada
+  playNote(784, 3.1, 0.65, 0.055, "sine");
 }

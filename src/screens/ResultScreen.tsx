@@ -49,9 +49,7 @@ export default function ResultScreen({
             GUARDAR
           </button>
         </div>
-      ) : (
-        <p>IMPRIMIENDO…</p>
-      )}
+      ) : null}
     </div>
   );
 }
