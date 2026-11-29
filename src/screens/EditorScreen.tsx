@@ -686,27 +686,27 @@ export default function EditorScreen({
 
         <div className="panel-body photo-adjust-controls">
           {tab === "ajustes" && (
-            <>
-              <section>
-                <label>AJUSTAR FOTOGRAFÍAS</label>
+            <section className="photo-adjust-controls">
+              <label className="photo-adjust-title">AJUSTAR FOTOGRAFÍAS</label>
 
-                <div className="chips">
-                  {photos.map((_, i) => (
-                    <button
-                      key={i}
-                      className={`chip ${
-                        selectedPhotoIndex === i ? "active" : ""
-                      }`}
-                      onClick={() => selectPhoto(i)}
-                    >
-                      FOTO {i + 1}
-                    </button>
-                  ))}
-                </div>
+              <div className="photo-select-row">
+                {photos.map((_, i) => (
+                  <button
+                    key={i}
+                    className={`chip ${
+                      selectedPhotoIndex === i ? "active" : ""
+                    }`}
+                    onClick={() => selectPhoto(i)}
+                  >
+                    FOTO {i + 1}
+                  </button>
+                ))}
+              </div>
 
-                {selectedPhotoIndex !== null && (
-                  <>
-                    <label>
+              {selectedPhotoIndex !== null && (
+                <>
+                  <div className="photo-zoom-container">
+                    <label className="photo-zoom-label">
                       ZOOM:{" "}
                       {(
                         photoAdjustments[selectedPhotoIndex]?.zoom ?? 1
@@ -720,7 +720,6 @@ export default function EditorScreen({
                         onClick={() => {
                           const current =
                             photoAdjustments[selectedPhotoIndex]?.zoom ?? 1;
-
                           snap();
                           changePhotoZoom(selectedPhotoIndex, current - 0.1);
                         }}
@@ -748,7 +747,6 @@ export default function EditorScreen({
                         onClick={() => {
                           const current =
                             photoAdjustments[selectedPhotoIndex]?.zoom ?? 1;
-
                           snap();
                           changePhotoZoom(selectedPhotoIndex, current + 0.1);
                         }}
@@ -756,29 +754,29 @@ export default function EditorScreen({
                         +
                       </button>
                     </div>
+                  </div>
 
-                    <button
-                      className="btn ghost small"
-                      onClick={() => {
-                        snap();
-                        updatePhoto(selectedPhotoIndex, {
-                          x: 0,
-                          y: 0,
-                          zoom: 1,
-                        });
-                      }}
-                    >
-                      CENTRAR Y RESTABLECER
-                    </button>
+                  <button
+                    className="btn ghost small photo-reset-button"
+                    onClick={() => {
+                      snap();
+                      updatePhoto(selectedPhotoIndex, {
+                        x: 0,
+                        y: 0,
+                        zoom: 1,
+                      });
+                    }}
+                  >
+                    CENTRAR Y RESTABLECER
+                  </button>
 
-                    <p>
-                      ARRASTRA LA FOTO DIRECTAMENTE EN LA TIRA PARA AJUSTAR SU
-                      POSICIÓN.
-                    </p>
-                  </>
-                )}
-              </section>
-            </>
+                  <p className="photo-adjust-hint">
+                    ARRASTRA LA FOTO DIRECTAMENTE EN LA TIRA PARA AJUSTAR SU
+                    POSICIÓN.
+                  </p>
+                </>
+              )}
+            </section>
           )}
 
           {tab === "filtros" && (
