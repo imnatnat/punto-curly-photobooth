@@ -289,6 +289,214 @@ export function DesignsTab() {
   );
 }
 
+/* ---------- CATEGORÍAS DE STICKERS ---------- */
+
+interface StickerCategory {
+  id: string;
+  label: string;
+  sort_order: number;
+}
+
+export function StickerCategoriesTab({
+  categories,
+  refresh,
+}: {
+  categories: StickerCategory[];
+  refresh: () => Promise<void>;
+}) {
+  const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const create = async () => {
+    const label = name.trim();
+
+    if (!label) {
+      alert("Escribe el nombre de la categoría.");
+      return;
+    }
+
+    const id = label
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    if (!id) {
+      alert("Ese nombre no genera un identificador válido.");
+      return;
+    }
+
+    if (categories.some((c) => c.id === id)) {
+      alert("Ya existe una categoría con ese nombre.");
+      return;
+    }
+
+    setBusy(true);
+
+    const nextOrder = Math.max(0, ...categories.map((c) => c.sort_order)) + 1;
+
+    const { error } = await supabase
+      .from("sticker_categories")
+      .insert({ id, label, sort_order: nextOrder });
+
+    setBusy(false);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    setName("");
+    await refresh();
+  };
+
+  const rename = async (id: string) => {
+    const label = editingName.trim();
+
+    if (!label) {
+      alert("El nombre no puede estar vacío.");
+      return;
+    }
+
+    setBusy(true);
+
+    const { error } = await supabase
+      .from("sticker_categories")
+      .update({ label })
+      .eq("id", id);
+
+    setBusy(false);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    setEditingId(null);
+    setEditingName("");
+    await refresh();
+  };
+
+  const remove = async (category: StickerCategory) => {
+    const { count, error: countError } = await supabase
+      .from("stickers")
+      .select("id", { count: "exact", head: true })
+      .eq("category", category.id);
+
+    if (countError) {
+      alert(countError.message);
+      return;
+    }
+
+    if ((count ?? 0) > 0) {
+      alert(
+        `No puedes eliminar "${category.label}" porque tiene ${count} sticker(s). Muévelos o elimínalos primero.`,
+      );
+      return;
+    }
+
+    if (!confirm(`¿Eliminar la categoría "${category.label}"?`)) {
+      return;
+    }
+
+    setBusy(true);
+
+    const { error } = await supabase
+      .from("sticker_categories")
+      .delete()
+      .eq("id", category.id);
+
+    setBusy(false);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    await refresh();
+  };
+
+  return (
+    <div className="stack" style={{ maxWidth: "none" }}>
+      <h2>CATEGORÍAS DE STICKERS</h2>
+
+      <div className="row" style={{ justifyContent: "flex-start" }}>
+        <input
+          className="input"
+          placeholder="Nombre de la categoría"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button
+          className="btn small"
+          disabled={busy}
+          onClick={() => void create()}
+        >
+          + CREAR
+        </button>
+      </div>
+
+      <div className="stack">
+        {categories.map((category) => (
+          <div
+            key={category.id}
+            className="row"
+            style={{ justifyContent: "space-between" }}
+          >
+            {editingId === category.id ? (
+              <>
+                <input
+                  className="input"
+                  value={editingName}
+                  onChange={(e) => setEditingName(e.target.value)}
+                />
+                <button
+                  className="btn small"
+                  disabled={busy}
+                  onClick={() => void rename(category.id)}
+                >
+                  GUARDAR
+                </button>
+                <button
+                  className="btn small ghost"
+                  onClick={() => setEditingId(null)}
+                >
+                  CANCELAR
+                </button>
+              </>
+            ) : (
+              <>
+                <span>{category.label}</span>
+                <div className="row">
+                  <button
+                    className="btn small ghost"
+                    onClick={() => {
+                      setEditingId(category.id);
+                      setEditingName(category.label);
+                    }}
+                  >
+                    EDITAR
+                  </button>
+                  <button
+                    className="btn small ghost"
+                    disabled={busy}
+                    onClick={() => void remove(category)}
+                  >
+                    ELIMINAR
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- STICKERS / FONDOS ---------- */
 interface AssetRow {
   id: string;
@@ -303,10 +511,16 @@ export function AssetsTab({
   cats,
 }: {
   table: "stickers" | "backgrounds";
-  cats?: string[];
+  cats?: StickerCategory[];
 }) {
   const [rows, setRows] = useState<AssetRow[]>([]);
-  const [cat, setCat] = useState(cats?.[0] ?? "");
+  const [cat, setCat] = useState(cats?.[0]?.id ?? "");
+
+  useEffect(() => {
+    if (cats?.length && !cats.some((c) => c.id === cat)) {
+      setCat(cats[0].id);
+    }
+  }, [cats, cat]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -378,8 +592,8 @@ export function AssetsTab({
             onChange={(e) => setCat(e.target.value)}
           >
             {cats.map((c) => (
-              <option key={c} value={c}>
-                {c}
+              <option key={c.id} value={c.id}>
+                {c.label}
               </option>
             ))}
           </select>

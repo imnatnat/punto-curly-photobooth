@@ -16,7 +16,6 @@ import {
   FONTS,
   PATTERN_IDS,
   GLYPHS,
-  STICKER_CATEGORIES,
 } from "@/config/layouts";
 import { FILTERS } from "@/features/editor/filters";
 import { makePattern } from "@/features/editor/patterns";
@@ -27,7 +26,7 @@ import {
   normalizePng,
 } from "@/features/editor/render";
 import { useImg } from "@/features/editor/useImg";
-import { useAssets } from "@/features/stickers/useAssets";
+import { useAssets, useStickerCategories } from "@/features/stickers/useAssets";
 
 let counter = 0;
 const nextId = () => `it${++counter}`;
@@ -129,12 +128,20 @@ export default function EditorScreen({
   onDone: (png: string) => void;
 }) {
   const { stickers, backgrounds } = useAssets();
+  const { categories } = useStickerCategories();
   const [items, setItems] = useState<Item[]>([]);
   const [background, setBackground] = useState<Background>(design.background);
   const [filterId, setFilterId] = useState("original");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("stickers");
-  const [stickerCat, setStickerCat] = useState("corazones");
+  const [stickerCat, setStickerCat] = useState("");
+  useEffect(() => {
+    if (categories.length === 0) return;
+
+    if (!categories.some((c) => c.id === stickerCat)) {
+      setStickerCat(categories[0].id);
+    }
+  }, [categories, stickerCat]);
   const [canvases, setCanvases] = useState<HTMLCanvasElement[]>([]);
   const [fontsReady, setFontsReady] = useState(false);
   const [scale, setScale] = useState(0.4);
@@ -520,7 +527,7 @@ export default function EditorScreen({
           {tab === "stickers" && (
             <>
               <div className="chips">
-                {STICKER_CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <button
                     key={c.id}
                     className={`chip ${stickerCat === c.id ? "active" : ""}`}

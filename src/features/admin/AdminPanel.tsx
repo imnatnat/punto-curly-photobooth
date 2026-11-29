@@ -2,10 +2,22 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { SessionsTab, DesignsTab, AssetsTab, ThemeTab } from "./AdminTabs";
-import { STICKER_CATEGORIES } from "@/config/layouts";
+import {
+  SessionsTab,
+  DesignsTab,
+  AssetsTab,
+  ThemeTab,
+  StickerCategoriesTab,
+} from "./AdminTabs";
+import { useStickerCategories } from "@/features/stickers/useAssets";
 
-type Tab = "sesiones" | "diseños" | "stickers" | "fondos" | "colores";
+type Tab =
+  | "sesiones"
+  | "diseños"
+  | "stickers"
+  | "categorias"
+  | "fondos"
+  | "colores";
 
 export default function AdminPanel() {
   const [session, setSession] = useState<Session | null>(null);
@@ -22,6 +34,7 @@ export default function AdminPanel() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("sesiones");
+  const { categories, refreshCategories } = useStickerCategories();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -119,7 +132,14 @@ export default function AdminPanel() {
       >
         <div className="row">
           {(
-            ["sesiones", "diseños", "stickers", "fondos", "colores"] as Tab[]
+            [
+              "sesiones",
+              "diseños",
+              "stickers",
+              "categorias",
+              "fondos",
+              "colores",
+            ] as Tab[]
           ).map((t) => (
             <button
               key={t}
@@ -139,10 +159,12 @@ export default function AdminPanel() {
       </div>
       {tab === "sesiones" && <SessionsTab />}
       {tab === "diseños" && <DesignsTab />}
-      {tab === "stickers" && (
-        <AssetsTab
-          table="stickers"
-          cats={STICKER_CATEGORIES.map((c) => c.id)}
+      {tab === "stickers" && <AssetsTab table="stickers" cats={categories} />}
+
+      {tab === "categorias" && (
+        <StickerCategoriesTab
+          categories={categories}
+          refresh={refreshCategories}
         />
       )}
       {tab === "fondos" && <AssetsTab table="backgrounds" />}
