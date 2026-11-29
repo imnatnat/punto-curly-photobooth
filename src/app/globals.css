@@ -43,6 +43,22 @@ img {
   letter-spacing: 2px;
   font-variant-numeric: tabular-nums;
 }
+
+.timer-alert {
+  color: #ff2424;
+  animation: timer-blink 1s steps(2, start) infinite;
+}
+
+@keyframes timer-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+
+  50%, 100% {
+    opacity: 0.2;
+  }
+}
+
 .screen {
   flex: 1;
   min-height: 0;
@@ -902,4 +918,20 @@ label {
 .intro-opening .intro-curtain-right {
   transform: translateX(15.625%);
   opacity: 0;
+}
+
+.input::placeholder {
+  color: var(--fg);
+  opacity: 0.65;
+  animation: text-hint-blink 1.2s ease-in-out infinite;
+}
+
+@keyframes text-hint-blink {
+  0%, 100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 1;
+  }
 }

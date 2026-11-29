@@ -49,3 +49,22 @@ export function playShutter() {
   click(0);
   click(0.11);
 }
+
+export function playPrint() {
+  const c = ac();
+  const o = c.createOscillator();
+  const g = c.createGain();
+
+  o.type = "sawtooth";
+  o.frequency.setValueAtTime(150, c.currentTime);
+  o.frequency.linearRampToValueAtTime(85, c.currentTime + 1.4);
+
+  g.gain.setValueAtTime(0.001, c.currentTime);
+  g.gain.linearRampToValueAtTime(0.045, c.currentTime + 0.1);
+  g.gain.setValueAtTime(0.045, c.currentTime + 1.1);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.5);
+
+  o.connect(g).connect(c.destination);
+  o.start();
+  o.stop(c.currentTime + 1.5);
+}

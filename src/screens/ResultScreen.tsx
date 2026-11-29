@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Design } from "@/types";
+import { playPrint } from "@/lib/sound";
 
 export default function ResultScreen({
   png,
@@ -17,6 +18,8 @@ export default function ResultScreen({
 }) {
   const [printed, setPrinted] = useState(false);
   useEffect(() => {
+    playPrint();
+
     const t = setTimeout(() => setPrinted(true), 4200);
     return () => clearTimeout(t);
   }, []);

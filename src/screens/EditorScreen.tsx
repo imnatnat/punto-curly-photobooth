@@ -598,6 +598,7 @@ export default function EditorScreen({
                 <>
                   <input
                     className="input"
+                    placeholder="PRESIONA AQUÍ PARA ESCRIBIR"
                     value={selected.text ?? ""}
                     onFocus={snap}
                     onChange={(e) =>
