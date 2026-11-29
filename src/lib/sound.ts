@@ -37,7 +37,6 @@ export function playTick() {
 
 export function playStart() {
   const c = ac();
-  const now = c.currentTime;
 
   const notes = [
     { frequency: 659.25, time: 0, duration: 0.22 },
@@ -51,15 +50,20 @@ export function playStart() {
     const gain = c.createGain();
 
     osc.type = "sine";
-    osc.frequency.setValueAtTime(frequency, now + time);
+    osc.frequency.value = frequency;
 
-    gain.gain.setValueAtTime(0.001, now + time);
-    gain.gain.linearRampToValueAtTime(0.09, now + time + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + time + duration);
+    gain.gain.setValueAtTime(0.001, c.currentTime + time);
+    gain.gain.linearRampToValueAtTime(0.09, c.currentTime + time + 0.025);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      c.currentTime + time + duration,
+    );
 
-    osc.connect(gain).connect(c.destination);
-    osc.start(now + time);
-    osc.stop(now + time + duration);
+    osc.connect(gain);
+    gain.connect(c.destination);
+
+    osc.start(c.currentTime + time);
+    osc.stop(c.currentTime + time + duration);
   });
 }
 
