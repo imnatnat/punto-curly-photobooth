@@ -225,12 +225,22 @@ export default function EditorScreen({
 
   // Transformer sigue al elemento seleccionado
   useEffect(() => {
-    const tr = trRef.current,
-      st = stageRef.current;
+    const tr = trRef.current;
+    const st = stageRef.current;
+
     if (!tr || !st) return;
-    const node = selectedId ? st.findOne("#" + selectedId) : null;
-    tr.nodes(node ? [node] : []);
-    tr.getLayer()?.batchDraw();
+
+    const updateTransformer = () => {
+      const node = selectedId ? st.findOne("#" + selectedId) : null;
+      tr.nodes(node ? [node] : []);
+      tr.getLayer()?.batchDraw();
+    };
+
+    updateTransformer();
+
+    const frame = requestAnimationFrame(updateTransformer);
+
+    return () => cancelAnimationFrame(frame);
   }, [selectedId, items]);
 
   const center = { x: design.width / 2 - 80, y: design.height / 2 - 80 };

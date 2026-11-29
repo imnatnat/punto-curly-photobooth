@@ -150,10 +150,31 @@ export const DEFAULT_DESIGNS: Design[] = [
   },
 ];
 
-export const COLORS = ["#000000", "#FFFFFF", "#F5F0E6", "#CFCFCF", "#444444", "#8B0000", "#1F3D2B", "#1E2A5A"];
-export const TEXT_COLORS = ["#000000", "#FFFFFF", "#8B0000", "#1F3D2B", "#1E2A5A", "#C9A227"];
-export const PATTERN_IDS = ["dots-dark", "dots-light", "stripes-dark", "stripes-light", "checker-dark", "checker-light", "grid-dark", "grid-light"];
-export const FONTS = ["Bebas Neue", "Playfair Display", "Pacifico", "Space Mono"];
+export const COLORS = ["#FF29B0", "#C7FF29", "#7DCFD7", "#000000", "#FFFFFF"];
+
+export const TEXT_COLORS = [
+  "#FF29B0",
+  "#C7FF29",
+  "#7DCFD7",
+  "#000000",
+  "#FFFFFF",
+];
+export const PATTERN_IDS = [
+  "dots-dark",
+  "dots-light",
+  "stripes-dark",
+  "stripes-light",
+  "checker-dark",
+  "checker-light",
+  "grid-dark",
+  "grid-light",
+];
+export const FONTS = [
+  "Bebas Neue",
+  "Playfair Display",
+  "Pacifico",
+  "Space Mono",
+];
 export const STICKER_CATEGORIES = [
   { id: "corazones", label: "Corazones" },
   { id: "estrellas", label: "Estrellas" },
@@ -163,10 +184,6 @@ export const STICKER_CATEGORIES = [
   { id: "punto-curly", label: "Punto Curly" },
 ];
 export const GLYPHS: Record<string, string[]> = {
-  corazones: ["♥", "♡", "❤", "❥", "❦", "❣"],
-  estrellas: ["★", "☆", "✦", "✧", "✪", "✯"],
-  flores: ["✿", "❀", "❁", "✾", "❃", "✻"],
-  caritas: ["☺", "☻", "😎", "🤪", "🥳", "😍"],
-  temporada: ["❄", "☃", "🎄", "🎁", "🔔", "✨"],
-  "punto-curly": ["PUNTO CURLY", "#PUNTOCURLY"],
+  corazones: ["♥", "♡", "❤"],
+  estrellas: ["★", "☆", "✦", "✧"],
 };
