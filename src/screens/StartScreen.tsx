@@ -10,16 +10,8 @@ export default function StartScreen({ onStart }: { onStart: () => void }) {
   const enter = () => {
     if (opening) return;
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      onStart();
-      return;
-    }
-
+    onStart();
     setOpening(true);
-
-    window.setTimeout(() => {
-      onStart();
-    }, 2200);
   };
 
   const fullscreen = () => {
