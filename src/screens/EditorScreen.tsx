@@ -39,6 +39,8 @@ import { useAssets, useStickerCategories } from "@/features/stickers/useAssets";
 let counter = 0;
 const nextId = () => `it${++counter}`;
 
+type Tab = "ajustes" | "filtros" | "stickers" | "texto";
+
 function isDark(bg: Background): boolean {
   if (bg.type === "pattern") return bg.value.endsWith("dark");
 
@@ -129,8 +131,6 @@ function TextNode({ item, onSelect, onCommit }: NodeProps) {
   );
 }
 
-type Tab = "fondo" | "stickers" | "texto" | "filtros";
-
 export default function EditorScreen({
   design,
   photos,
@@ -142,7 +142,7 @@ export default function EditorScreen({
   timeExpired: boolean;
   onDone: (png: string) => void;
 }) {
-  const { stickers, backgrounds } = useAssets();
+  const { stickers } = useAssets();
   const { categories } = useStickerCategories();
 
   const [items, setItems] = useState<Item[]>([]);
@@ -177,8 +177,8 @@ export default function EditorScreen({
     background.type === "pattern" ? makePattern(background.value) : null;
 
   const bgImg = useImg(background.type === "image" ? background.value : null);
-
   const frameImg = useImg(design.frameUrl);
+
   const contrast = isDark(background) ? "#FFFFFF" : "#000000";
 
   useEffect(() => {
@@ -229,6 +229,38 @@ export default function EditorScreen({
     );
   };
 
+  const changePhotoZoom = (index: number, zoom: number) => {
+    const slot = design.slots[index];
+    const canvas = canvases[index];
+
+    if (!slot || !canvas) return;
+
+    const adjustment = photoAdjustments[index] ?? {
+      x: 0,
+      y: 0,
+      zoom: 1,
+    };
+
+    const nextZoom = Math.max(1, Math.min(3, zoom));
+    const photoScale =
+      Math.max(slot.w / canvas.width, slot.h / canvas.height) * nextZoom;
+
+    const baseX = (slot.w - canvas.width * photoScale) / 2;
+    const baseY = (slot.h - canvas.height * photoScale) / 2;
+
+    const minX = slot.w - canvas.width * photoScale;
+    const minY = slot.h - canvas.height * photoScale;
+
+    const x = Math.min(0, Math.max(minX, baseX + adjustment.x));
+    const y = Math.min(0, Math.max(minY, baseY + adjustment.y));
+
+    updatePhoto(index, {
+      zoom: nextZoom,
+      x: x - baseX,
+      y: y - baseY,
+    });
+  };
+
   const removeSelected = () => {
     if (!selectedId) return;
 
@@ -270,7 +302,7 @@ export default function EditorScreen({
     return () => window.removeEventListener("resize", f);
   }, [design]);
 
-  // Cargar fotografías originales con sus filtros
+  // Cargar fotografías con sus filtros
   useEffect(() => {
     let ok = true;
 
@@ -292,7 +324,6 @@ export default function EditorScreen({
   // Reiniciar ajustes cuando cambian las fotografías o el diseño
   useEffect(() => {
     setPhotoAdjustments(photos.map(() => ({ x: 0, y: 0, zoom: 1 })));
-
     setSelectedPhotoIndex(null);
   }, [design, photos]);
 
@@ -475,174 +506,174 @@ export default function EditorScreen({
   return (
     <div className="editor">
       <div className="canvas-wrap">
-        <Stage
-          ref={stageRef}
-          key={String(fontsReady)}
-          width={design.width * scale}
-          height={design.height * scale}
-          scaleX={scale}
-          scaleY={scale}
-          onMouseDown={deselect}
-          onTouchStart={deselect}
-        >
-          <Layer>
-            <Rect
-              name="bg"
-              x={0}
-              y={0}
-              width={design.width}
-              height={design.height}
-              fill={isColor ? background.value : undefined}
-              fillPatternImage={
-                (patternImg ?? undefined) as unknown as
-                  | HTMLImageElement
-                  | undefined
-              }
-              fillPriority={isColor ? "color" : "pattern"}
-            />
-
-            {bgImg && (
-              <KImage
+        <div className="strip-preview">
+          <Stage
+            ref={stageRef}
+            key={String(fontsReady)}
+            width={design.width * scale}
+            height={design.height * scale}
+            scaleX={scale}
+            scaleY={scale}
+            onMouseDown={deselect}
+            onTouchStart={deselect}
+          >
+            <Layer>
+              <Rect
                 name="bg"
-                image={bgImg}
-                width={design.width}
-                height={design.height}
-              />
-            )}
-
-            {/* Fotografías ajustables */}
-            {canvases.map((c, i) => {
-              const slot = design.slots[i];
-
-              if (!slot || !c.width || !c.height) return null;
-
-              const adjustment = photoAdjustments[i] ?? {
-                x: 0,
-                y: 0,
-                zoom: 1,
-              };
-
-              const photoScale =
-                Math.max(slot.w / c.width, slot.h / c.height) * adjustment.zoom;
-
-              const baseX = (slot.w - c.width * photoScale) / 2;
-
-              const baseY = (slot.h - c.height * photoScale) / 2;
-
-              return (
-                <Group
-                  key={i}
-                  x={slot.x}
-                  y={slot.y}
-                  clipX={0}
-                  clipY={0}
-                  clipWidth={slot.w}
-                  clipHeight={slot.h}
-                >
-                  <KImage
-                    image={c}
-                    x={baseX + adjustment.x}
-                    y={baseY + adjustment.y}
-                    width={c.width}
-                    height={c.height}
-                    scaleX={photoScale}
-                    scaleY={photoScale}
-                    draggable
-                    onClick={() => selectPhoto(i)}
-                    onTap={() => selectPhoto(i)}
-                    onDragStart={() => {
-                      snap();
-                      selectPhoto(i);
-                    }}
-                    onDragEnd={(e) => {
-                      const minX = slot.w - c.width * photoScale;
-
-                      const minY = slot.h - c.height * photoScale;
-
-                      const x = Math.min(0, Math.max(minX, e.target.x()));
-
-                      const y = Math.min(0, Math.max(minY, e.target.y()));
-
-                      e.target.position({ x, y });
-
-                      updatePhoto(i, {
-                        x: x - baseX,
-                        y: y - baseY,
-                      });
-                    }}
-                  />
-                </Group>
-              );
-            })}
-
-            {frameImg && (
-              <KImage
-                image={frameImg}
-                width={design.width}
-                height={design.height}
-                listening={false}
-              />
-            )}
-
-            {!frameImg && (
-              <KText
-                text="PUNTO CURLY"
-                fontFamily="Bebas Neue"
-                fontSize={90}
-                fill={contrast}
                 x={0}
+                y={0}
                 width={design.width}
-                align="center"
-                y={design.height - 170}
-                listening={false}
+                height={design.height}
+                fill={isColor ? background.value : undefined}
+                fillPatternImage={
+                  (patternImg ?? undefined) as unknown as
+                    | HTMLImageElement
+                    | undefined
+                }
+                fillPriority={isColor ? "color" : "pattern"}
               />
-            )}
 
-            {items.map((it) =>
-              it.kind === "image" ? (
-                <StickerImage
-                  key={it.id}
-                  item={it}
-                  onSelect={() => {
-                    setSelectedId(it.id);
-                    setSelectedPhotoIndex(null);
-                  }}
-                  onCommit={(p) => patchItem(it.id, p)}
+              {bgImg && (
+                <KImage
+                  name="bg"
+                  image={bgImg}
+                  width={design.width}
+                  height={design.height}
                 />
-              ) : (
-                <TextNode
-                  key={it.id}
-                  item={it}
-                  onSelect={() => {
-                    setSelectedId(it.id);
-                    setSelectedPhotoIndex(null);
-                  }}
-                  onCommit={(p) => patchItem(it.id, p)}
-                />
-              ),
-            )}
+              )}
 
-            <Transformer
-              ref={trRef}
-              rotateEnabled
-              keepRatio
-              enabledAnchors={[
-                "top-left",
-                "top-right",
-                "bottom-left",
-                "bottom-right",
-              ]}
-              anchorSize={26}
-              borderStrokeWidth={3}
-              rotateAnchorOffset={40}
-            />
-          </Layer>
-        </Stage>
+              {/* Fotografías ajustables */}
+              {canvases.map((c, i) => {
+                const slot = design.slots[i];
+
+                if (!slot || !c.width || !c.height) return null;
+
+                const adjustment = photoAdjustments[i] ?? {
+                  x: 0,
+                  y: 0,
+                  zoom: 1,
+                };
+
+                const photoScale =
+                  Math.max(slot.w / c.width, slot.h / c.height) *
+                  adjustment.zoom;
+
+                const baseX = (slot.w - c.width * photoScale) / 2;
+                const baseY = (slot.h - c.height * photoScale) / 2;
+
+                return (
+                  <Group
+                    key={i}
+                    x={slot.x}
+                    y={slot.y}
+                    clipX={0}
+                    clipY={0}
+                    clipWidth={slot.w}
+                    clipHeight={slot.h}
+                  >
+                    <KImage
+                      image={c}
+                      x={baseX + adjustment.x}
+                      y={baseY + adjustment.y}
+                      width={c.width}
+                      height={c.height}
+                      scaleX={photoScale}
+                      scaleY={photoScale}
+                      draggable
+                      onClick={() => selectPhoto(i)}
+                      onTap={() => selectPhoto(i)}
+                      onDragStart={() => {
+                        snap();
+                        selectPhoto(i);
+                      }}
+                      onDragEnd={(e) => {
+                        const minX = slot.w - c.width * photoScale;
+                        const minY = slot.h - c.height * photoScale;
+
+                        const x = Math.min(0, Math.max(minX, e.target.x()));
+                        const y = Math.min(0, Math.max(minY, e.target.y()));
+
+                        e.target.position({ x, y });
+
+                        updatePhoto(i, {
+                          x: x - baseX,
+                          y: y - baseY,
+                        });
+                      }}
+                    />
+                  </Group>
+                );
+              })}
+
+              {frameImg && (
+                <KImage
+                  image={frameImg}
+                  width={design.width}
+                  height={design.height}
+                  listening={false}
+                />
+              )}
+
+              {!frameImg && (
+                <KText
+                  text="PUNTO CURLY"
+                  fontFamily="Bebas Neue"
+                  fontSize={90}
+                  fill={contrast}
+                  x={0}
+                  width={design.width}
+                  align="center"
+                  y={design.height - 170}
+                  listening={false}
+                />
+              )}
+
+              {items.map((it) =>
+                it.kind === "image" ? (
+                  <StickerImage
+                    key={it.id}
+                    item={it}
+                    onSelect={() => {
+                      setSelectedId(it.id);
+                      setSelectedPhotoIndex(null);
+                    }}
+                    onCommit={(p) => patchItem(it.id, p)}
+                  />
+                ) : (
+                  <TextNode
+                    key={it.id}
+                    item={it}
+                    onSelect={() => {
+                      setSelectedId(it.id);
+                      setSelectedPhotoIndex(null);
+                    }}
+                    onCommit={(p) => patchItem(it.id, p)}
+                  />
+                ),
+              )}
+
+              <Transformer
+                ref={trRef}
+                rotateEnabled
+                keepRatio
+                enabledAnchors={[
+                  "top-left",
+                  "top-right",
+                  "bottom-left",
+                  "bottom-right",
+                ]}
+                anchorSize={26}
+                borderStrokeWidth={3}
+                rotateAnchorOffset={40}
+              />
+            </Layer>
+          </Stage>
+        </div>
       </div>
 
       <div className="panel">
         <div className="chips">
-          {(["fondo", "stickers", "texto", "filtros"] as Tab[]).map((t) => (
+          {(["ajustes", "filtros", "stickers", "texto"] as Tab[]).map((t) => (
             <button
               key={t}
               className={`btn small tab ${tab === t ? "active" : ""}`}
@@ -653,81 +684,103 @@ export default function EditorScreen({
           ))}
         </div>
 
-        {/* Controles de posición y zoom de fotografías */}
-        {selectedPhotoIndex !== null && (
-          <div className="photo-adjust-controls">
-            <label>AJUSTAR FOTO {selectedPhotoIndex + 1}</label>
-
-            <div className="row">
-              <button
-                className="btn ghost small"
-                onClick={() => {
-                  snap();
-
-                  updatePhoto(selectedPhotoIndex, {
-                    zoom: Math.max(
-                      1,
-                      (photoAdjustments[selectedPhotoIndex]?.zoom ?? 1) - 0.1,
-                    ),
-                  });
-                }}
-              >
-                −
-              </button>
-
-              <input
-                type="range"
-                min="1"
-                max="3"
-                step="0.05"
-                value={photoAdjustments[selectedPhotoIndex]?.zoom ?? 1}
-                onPointerDown={snap}
-                onChange={(e) =>
-                  updatePhoto(selectedPhotoIndex, {
-                    zoom: Number(e.target.value),
-                  })
-                }
-              />
-
-              <button
-                className="btn ghost small"
-                onClick={() => {
-                  snap();
-
-                  updatePhoto(selectedPhotoIndex, {
-                    zoom: Math.min(
-                      3,
-                      (photoAdjustments[selectedPhotoIndex]?.zoom ?? 1) + 0.1,
-                    ),
-                  });
-                }}
-              >
-                +
-              </button>
-            </div>
-
-            <button
-              className="btn ghost small"
-              onClick={() => {
-                snap();
-
-                updatePhoto(selectedPhotoIndex, {
-                  x: 0,
-                  y: 0,
-                  zoom: 1,
-                });
-              }}
-            >
-              RESTABLECER FOTO
-            </button>
-          </div>
-        )}
-
         <div className="panel-body">
-          {tab === "fondo" &&
-            (design.backgroundEditable ? (
-              <>
-                <label>Colores</label>
+          {tab === "ajustes" && (
+            <>
+              <section className="photo-adjust-controls">
+                <label>AJUSTAR FOTOGRAFÍAS</label>
+
+                <div className="chips">
+                  {photos.map((_, i) => (
+                    <button
+                      key={i}
+                      className={`chip ${
+                        selectedPhotoIndex === i ? "active" : ""
+                      }`}
+                      onClick={() => selectPhoto(i)}
+                    >
+                      FOTO {i + 1}
+                    </button>
+                  ))}
+                </div>
+
+                {selectedPhotoIndex !== null && (
+                  <>
+                    <label>
+                      ZOOM:{" "}
+                      {(
+                        photoAdjustments[selectedPhotoIndex]?.zoom ?? 1
+                      ).toFixed(2)}
+                      x
+                    </label>
+
+                    <div className="photo-zoom-row">
+                      <button
+                        className="btn ghost small"
+                        onClick={() => {
+                          const current =
+                            photoAdjustments[selectedPhotoIndex]?.zoom ?? 1;
+
+                          snap();
+                          changePhotoZoom(selectedPhotoIndex, current - 0.1);
+                        }}
+                      >
+                        −
+                      </button>
+
+                      <input
+                        type="range"
+                        min="1"
+                        max="3"
+                        step="0.05"
+                        value={photoAdjustments[selectedPhotoIndex]?.zoom ?? 1}
+                        onPointerDown={snap}
+                        onChange={(e) =>
+                          changePhotoZoom(
+                            selectedPhotoIndex,
+                            Number(e.target.value),
+                          )
+                        }
+                      />
+
+                      <button
+                        className="btn ghost small"
+                        onClick={() => {
+                          const current =
+                            photoAdjustments[selectedPhotoIndex]?.zoom ?? 1;
+
+                          snap();
+                          changePhotoZoom(selectedPhotoIndex, current + 0.1);
+                        }}
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <button
+                      className="btn ghost small"
+                      onClick={() => {
+                        snap();
+                        updatePhoto(selectedPhotoIndex, {
+                          x: 0,
+                          y: 0,
+                          zoom: 1,
+                        });
+                      }}
+                    >
+                      CENTRAR Y RESTABLECER
+                    </button>
+
+                    <p>
+                      ARRASTRA LA FOTO DIRECTAMENTE EN LA TIRA PARA AJUSTAR SU
+                      POSICIÓN.
+                    </p>
+                  </>
+                )}
+              </section>
+
+              <section>
+                <label>COLOR DEL FONDO</label>
 
                 <div className="chips">
                   {COLORS.map((c) => (
@@ -740,59 +793,47 @@ export default function EditorScreen({
                       }`}
                       style={{ background: c }}
                       onClick={() => setBg({ type: "color", value: c })}
-                      aria-label={c}
+                      aria-label={`Fondo ${c}`}
                     />
                   ))}
                 </div>
+              </section>
 
-                <label>Patrones</label>
+              <section>
+                <label>PATRONES</label>
 
                 <div className="chips">
                   {PATTERN_IDS.map((p) => (
                     <button
                       key={p}
-                      className={`thumb ${
-                        background.value === p ? "active" : ""
+                      className={`chip ${
+                        background.type === "pattern" && background.value === p
+                          ? "active"
+                          : ""
                       }`}
                       onClick={() => setBg({ type: "pattern", value: p })}
-                      style={{
-                        backgroundImage: `url(${makePattern(p).toDataURL()})`,
-                        backgroundSize: "40px",
-                      }}
-                      aria-label={p}
-                    />
+                    >
+                      {p.replaceAll("-", " ").toUpperCase()}
+                    </button>
                   ))}
                 </div>
+              </section>
+            </>
+          )}
 
-                {backgrounds.length > 0 && (
-                  <>
-                    <label>Diseños</label>
-
-                    <div className="chips">
-                      {backgrounds.map((b) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          key={b.id}
-                          className="thumb"
-                          src={b.url}
-                          alt={b.name}
-                          onClick={() =>
-                            setBg({
-                              type: "image",
-                              value: b.url,
-                            })
-                          }
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </>
-            ) : (
-              <p>
-                ESTE DISEÑO TIENE FONDO FIJO. ¡DECÓRALO CON STICKERS Y TEXTO!
-              </p>
-            ))}
+          {tab === "filtros" && (
+            <div className="chips">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  className={`chip ${filterId === f.id ? "active" : ""}`}
+                  onClick={() => setFilter(f.id)}
+                >
+                  {f.name}
+                </button>
+              ))}
+            </div>
+          )}
 
           {tab === "stickers" && (
             <>
@@ -885,9 +926,7 @@ export default function EditorScreen({
                         }`}
                         style={{ fontFamily: f }}
                         onClick={() =>
-                          patchItem(selected.id, {
-                            fontFamily: f,
-                          })
+                          patchItem(selected.id, { fontFamily: f })
                         }
                       >
                         {f.split(" ")[0]}
@@ -906,9 +945,7 @@ export default function EditorScreen({
                       onChange={(e) =>
                         patchItem(
                           selected.id,
-                          {
-                            fontSize: Number(e.target.value),
-                          },
+                          { fontSize: Number(e.target.value) },
                           false,
                         )
                       }
@@ -924,20 +961,6 @@ export default function EditorScreen({
               ) : null}
             </>
           )}
-
-          {tab === "filtros" && (
-            <div className="chips">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  className={`chip ${filterId === f.id ? "active" : ""}`}
-                  onClick={() => setFilter(f.id)}
-                >
-                  {f.name}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="row">
@@ -950,7 +973,7 @@ export default function EditorScreen({
             disabled={!selected}
             onClick={removeSelected}
           >
-            🗑 ELIMINAR
+            ELIMINAR
           </button>
 
           <button className="btn" disabled={exporting} onClick={finish}>

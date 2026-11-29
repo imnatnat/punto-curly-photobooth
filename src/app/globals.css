@@ -956,3 +956,29 @@ label {
   flex: 1;
   min-width: 0;
 }
+
+.strip-preview {
+  display: inline-block;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.12),
+    0 14px 35px rgba(0, 0, 0, 0.16);
+}
+
+.photo-adjust-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.photo-zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.photo-zoom-row input[type="range"] {
+  flex: 1;
+}
