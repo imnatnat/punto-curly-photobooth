@@ -28,7 +28,7 @@ export default function ShareScreen({
       if (!r.ok) throw new Error("save failed");
       const { id } = (await r.json()) as { id: string };
       setQr(await makeQr(`${location.origin}/d/${id}`));
-      setLeft(90);
+      setLeft(45);
       setState("ok");
     } catch {
       setState("error");
