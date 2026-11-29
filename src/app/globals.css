@@ -939,116 +939,29 @@ label {
 .photo-adjust-controls {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  margin: 10px 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-.photo-adjust-controls .row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.photo-adjust-controls input[type="range"] {
-  flex: 1;
-  min-width: 0;
-}
-
-.strip-preview {
-  display: inline-block;
-  padding: 8px;
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.12),
-    0 14px 35px rgba(0, 0, 0, 0.16);
-}
-
-.photo-adjust-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.photo-zoom-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.photo-zoom-row input[type="range"] {
-  flex: 1;
-}
-
-/* Espaciado de los ajustes de fotografías */
-.photo-adjust-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 12px 0;
-}
-
-.photo-adjust-controls > label {
-  margin-bottom: 4px;
-}
-
-.photo-adjust-controls .chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.photo-zoom-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 6px;
-  margin-bottom: 6px;
-}
-
-.photo-zoom-row input[type="range"] {
-  flex: 1;
-}
-
-.photo-adjust-controls p {
-  margin: 8px 0 0;
-  line-height: 1.6;
-  opacity: 0.7;
-}
-
-.photo-adjust-controls > button {
-  margin-top: 6px;
-}
-
-.photo-adjust-controls {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch;
-  gap: 28px !important;
-  padding: 20px 12px !important;
+  gap: 0;
+  padding: 20px 12px;
+  width: 100%;
 }
 
 .photo-adjust-title {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 28px;
 }
 
 .photo-select-row {
   display: flex;
-  justify-content: center;
   flex-wrap: wrap;
-  gap: 16px !important;
-  margin: 0 0 12px;
+  justify-content: flex-start;
+  gap: 14px;
+  margin-bottom: 32px;
 }
 
 .photo-zoom-container {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin: 8px 0 12px;
+  gap: 18px;
+  margin-bottom: 32px;
 }
 
 .photo-zoom-label {
@@ -1059,14 +972,14 @@ label {
 .photo-zoom-row {
   display: flex;
   align-items: center;
-  gap: 16px !important;
+  gap: 16px;
   width: 100%;
 }
 
 .photo-zoom-row button {
   flex-shrink: 0;
-  min-width: 44px;
-  min-height: 42px;
+  min-width: 48px;
+  min-height: 48px;
 }
 
 .photo-zoom-row input[type="range"] {
@@ -1075,15 +988,16 @@ label {
 }
 
 .photo-reset-button {
-  align-self: center;
-  min-height: 46px;
-  padding: 0 22px;
-  margin: 8px 0 !important;
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  margin-bottom: 28px;
 }
 
 .photo-adjust-hint {
-  margin: 8px 0 0 !important;
-  line-height: 1.7;
-  text-align: center;
+  display: block;
+  margin: 0;
+  line-height: 1.8;
+  text-align: left;
   opacity: 0.7;
 }
