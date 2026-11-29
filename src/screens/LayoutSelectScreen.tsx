@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import type { Design } from "@/types";
 import DesignPreview from "@/components/DesignPreview";
@@ -14,12 +15,14 @@ export default function LayoutSelectScreen({
   const list = designs.filter((d) => d.category === cat);
 
   return (
-    <div className="screen">
+    <div className="screen layout-screen">
       <h2>ELIGE TU DISEÑO</h2>
-      <div className="row">
+
+      <div className="row layout-categories">
         {([1, 2, 3, 4] as const).map((n) => (
           <button
             key={n}
+            type="button"
             className={`btn tab ${cat === n ? "active" : ""}`}
             onClick={() => setCat(n)}
           >
@@ -27,13 +30,23 @@ export default function LayoutSelectScreen({
           </button>
         ))}
       </div>
+
       <div className="cards">
         {list.map((d) => (
-          <button key={d.id} className="card" onClick={() => onSelect(d)}>
-            <DesignPreview design={d} photos={[]} />
-            <span>{d.name}</span>
+          <button
+            key={d.id}
+            type="button"
+            className="card"
+            onClick={() => onSelect(d)}
+            aria-label={`Seleccionar diseño ${d.name}`}
+          >
+            <div className="card-preview">
+              <DesignPreview design={d} photos={[]} />
+            </div>
+            <span className="card-name">{d.name}</span>
           </button>
         ))}
+
         {!list.length && <p>Pronto habrá más diseños en esta categoría.</p>}
       </div>
     </div>

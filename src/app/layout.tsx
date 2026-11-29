@@ -4,6 +4,10 @@ import {
   Pacifico,
   Playfair_Display,
   Space_Mono,
+  Bungee,
+  Bungee_Outline,
+  Gochi_Hand,
+  Montserrat,
 } from "next/font/google";
 import "./globals.css";
 
@@ -30,6 +34,30 @@ const spaceMono = Space_Mono({
   variable: "--font-space-mono",
 });
 
+const bungee = Bungee({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-bungee",
+});
+
+const bungeeOutline = Bungee_Outline({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-bungee-outline",
+});
+
+const gochiHand = Gochi_Hand({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-gochi-hand",
+});
+
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: "500",
+  variable: "--font-montserrat",
+});
+
 export const metadata: Metadata = {
   title: "Punto Curly Photobooth",
 };
@@ -49,7 +77,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body
-        className={`${bebasNeue.variable} ${pacifico.variable} ${playfairDisplay.variable} ${spaceMono.variable}`}
+        className={`${bebasNeue.variable} ${pacifico.variable} ${playfairDisplay.variable} ${spaceMono.variable} ${bungee.variable} ${bungeeOutline.variable} ${gochiHand.variable} ${montserrat.variable}`}
       >
         {children}
       </body>

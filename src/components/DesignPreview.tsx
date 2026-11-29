@@ -11,7 +11,6 @@ type Props = {
 type PreviewStatus = {
   design: Design;
   photos: (string | null)[];
-  ready: boolean;
   error: string;
 };
 
@@ -58,7 +57,6 @@ export default function DesignPreview({ design, photos }: Props) {
   const currentStatus =
     status?.design === design && status.photos === photos ? status : null;
 
-  const ready = currentStatus?.ready ?? false;
   const error = currentStatus?.error ?? "";
 
   useEffect(() => {
@@ -113,14 +111,13 @@ export default function DesignPreview({ design, photos }: Props) {
         context.drawImage(frame, 0, 0, design.width, design.height);
 
         if (!cancelled) {
-          setStatus({ design, photos, ready: true, error: "" });
+          setStatus({ design, photos, error: "" });
         }
       } catch (cause) {
         if (!cancelled) {
           setStatus({
             design,
             photos,
-            ready: false,
             error:
               cause instanceof Error
                 ? cause.message
@@ -137,36 +134,17 @@ export default function DesignPreview({ design, photos }: Props) {
     };
   }, [design, photos]);
 
-  function download() {
-    const canvas = canvasRef.current;
-    if (!canvas || !ready) return;
-
-    const link = document.createElement("a");
-    link.download = `${design.id}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-  }
-
   return (
     <div className="template-preview">
       <div className="template-canvas-wrap">
         <canvas
           ref={canvasRef}
           aria-label={`Vista previa: ${design.name}`}
-          style={{ width: "100%", height: "auto", display: "block" }}
+          className="design-preview-canvas"
         />
       </div>
 
       {error && <p className="template-error">{error}</p>}
-
-      <button
-        className="template-download"
-        type="button"
-        onClick={download}
-        disabled={!ready}
-      >
-        {ready ? "DESCARGAR PNG" : "GENERANDO VISTA PREVIA…"}
-      </button>
     </div>
   );
 }

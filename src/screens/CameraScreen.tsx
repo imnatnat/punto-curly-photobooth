@@ -90,7 +90,7 @@ export default function CameraScreen({
     setPhase("live");
     for (const i of indices) {
       setCurrent(i);
-      for (let n = 5; n >= 1; n--) {
+      for (let n = 3; n >= 1; n--) {
         if (cancelled.current) return;
         setCount(n);
         playTick();

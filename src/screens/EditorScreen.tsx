@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Stage,
   Layer,
@@ -120,10 +120,12 @@ type Tab = "fondo" | "stickers" | "texto" | "filtros";
 export default function EditorScreen({
   design,
   photos,
+  timeExpired,
   onDone,
 }: {
   design: Design;
   photos: string[];
+  timeExpired: boolean;
   onDone: (png: string) => void;
 }) {
   const { stickers, backgrounds } = useAssets();
@@ -142,6 +144,7 @@ export default function EditorScreen({
   const history = useRef<Snapshot[]>([]);
   const stageRef = useRef<Konva.Stage>(null);
   const trRef = useRef<Konva.Transformer>(null);
+  const autoFinishStarted = useRef(false);
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const isColor = background.type === "color";
@@ -297,18 +300,34 @@ export default function EditorScreen({
       setSelectedId(null);
   };
 
-  const finish = async () => {
+  const finish = useCallback(async () => {
     if (exporting) return;
+
     setExporting(true);
     setSelectedId(null);
     trRef.current?.nodes([]);
     trRef.current?.getLayer()?.draw();
+
     const raw = stageRef.current!.toDataURL({
       pixelRatio: 1 / scale,
       mimeType: "image/png",
     });
-    onDone(await normalizePng(raw, design.width, design.height)); // exacto 600x1800
-  };
+
+    onDone(await normalizePng(raw, design.width, design.height));
+  }, [exporting, scale, onDone, design.width, design.height]);
+
+  useEffect(() => {
+    if (!timeExpired || exporting || autoFinishStarted.current) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      if (autoFinishStarted.current) return;
+
+      autoFinishStarted.current = true;
+      void finish();
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [timeExpired, exporting, finish]);
 
   const colorRow =
     selected && selected.kind !== "image" ? (

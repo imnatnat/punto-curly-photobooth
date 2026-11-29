@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080"><defs><filter id="temblor" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="2" seed="4" result="a"/><feDisplacementMap in="SourceGraphic" in2="a" scale="12" result="b"/><feTurbulence type="fractalNoise" baseFrequency=".07" numOctaves="2" seed="9" result="c"/><feDisplacementMap in="b" in2="c" scale="4"/></filter></defs><g filter="url(#temblor)" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<rect x="278" y="262" width="1345" height="46" fill="#fff"/>
+<path d="M298 310 V990 M1600 310 V990 M1005 310 V990 M930 385 V990"/>
+<rect x="270" y="1000" width="1342" height="34" fill="#fff"/>
+<rect x="640" y="70" width="632" height="168" rx="30"/><rect x="654" y="84" width="604" height="140" rx="22"/>
+<path d="M690 240 V258 M1200 240 V258"/></g></svg>

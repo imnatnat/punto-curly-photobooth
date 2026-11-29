@@ -11,7 +11,6 @@ import CameraScreen from "@/screens/CameraScreen";
 import ResultScreen from "@/screens/ResultScreen";
 import ShareScreen from "@/screens/ShareScreen";
 
-// Konva solo funciona en el navegador
 const EditorScreen = dynamic(() => import("@/screens/EditorScreen"), {
   ssr: false,
 });
@@ -30,8 +29,8 @@ export default function Photobooth() {
   const [deadline, setDeadline] = useState<number | null>(null);
   const [left, setLeft] = useState(SESSION_SECONDS);
   const [retries, setRetries] = useState(1);
+  const [timeExpired, setTimeExpired] = useState(false);
 
-  // Borra TODO dato de la sesión (privacidad entre invitados)
   const reset = useCallback(() => {
     setScreen("start");
     setDesign(null);
@@ -40,20 +39,35 @@ export default function Photobooth() {
     setDeadline(null);
     setRetries(1);
     setLeft(SESSION_SECONDS);
+    setTimeExpired(false);
   }, []);
 
   useEffect(() => {
-    if (!deadline) return;
+    if (deadline === null) return;
+
     const t = setInterval(() => {
-      const l = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      setLeft(l);
-      if (l <= 0) reset();
-    }, 500);
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+
+      setLeft(remaining);
+
+      if (remaining <= 0) {
+        clearInterval(t);
+        setDeadline(null);
+
+        if (screen === "editor") {
+          setTimeExpired(true);
+        } else if (screen !== "result" && screen !== "share") {
+          reset();
+        }
+      }
+    }, 250);
+
     return () => clearInterval(t);
-  }, [deadline, reset]);
+  }, [deadline, screen, reset]);
 
   const start = () => {
     unlockAudio();
+    setTimeExpired(false);
     setDeadline(Date.now() + SESSION_SECONDS * 1000);
     setLeft(SESSION_SECONDS);
     setScreen("layout");
@@ -102,8 +116,10 @@ export default function Photobooth() {
         <EditorScreen
           design={design}
           photos={photos}
+          timeExpired={timeExpired}
           onDone={(png) => {
             setFinalPng(png);
+            setDeadline(null);
             setScreen("result");
           }}
         />
@@ -113,12 +129,15 @@ export default function Photobooth() {
         <ResultScreen
           png={finalPng}
           design={design}
-          canRetry={retries > 0}
+          canRetry={retries > 0 && !timeExpired}
           onRetry={() => {
             setRetries((r) => r - 1);
             setPhotos([]);
             setFinalPng(null);
             setDesign(null);
+            setTimeExpired(false);
+            setDeadline(Date.now() + SESSION_SECONDS * 1000);
+            setLeft(SESSION_SECONDS);
             setScreen("layout");
           }}
           onSave={() => {
