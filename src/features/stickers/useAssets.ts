@@ -56,8 +56,26 @@ export function useStickerCategories() {
   }, []);
 
   useEffect(() => {
-    void refreshCategories();
-  }, [refreshCategories]);
+    let active = true;
+
+    supabase
+      .from("sticker_categories")
+      .select("id,label,sort_order")
+      .order("sort_order", { ascending: true })
+      .then(({ data, error }) => {
+        if (!active) return;
+
+        if (!error) {
+          setCategories((data ?? []) as StickerCategory[]);
+        } else {
+          console.error("Error al cargar categorías:", error.message);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return { categories, refreshCategories };
 }

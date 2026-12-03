@@ -1,4 +1,5 @@
 "use client";
+
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { applyTheme } from "@/lib/theme";
@@ -6,6 +7,7 @@ import { DEFAULT_DESIGNS } from "@/config/layouts";
 import type { Design } from "@/types";
 
 /* ---------- SESIONES ---------- */
+
 interface SessionRow {
   id: string;
   design_id: string | null;
@@ -24,19 +26,25 @@ export function SessionsTab() {
       const a = await supabase
         .from("sessions")
         .select("*", { count: "exact", head: true });
+
       setTotal(a.count ?? 0);
+
       const start = new Date();
       start.setHours(0, 0, 0, 0);
+
       const b = await supabase
         .from("sessions")
         .select("*", { count: "exact", head: true })
         .gte("created_at", start.toISOString());
+
       setToday(b.count ?? 0);
+
       const r = await supabase
         .from("sessions")
         .select("id,design_id,created_at,expires_at,deleted_at")
         .order("created_at", { ascending: false })
         .limit(100);
+
       setRows((r.data ?? []) as SessionRow[]);
     })();
   }, []);
@@ -46,6 +54,7 @@ export function SessionsTab() {
       <h2>
         SESIONES: {total} en total · {today} hoy
       </h2>
+
       <table>
         <thead>
           <tr>
@@ -55,6 +64,7 @@ export function SessionsTab() {
             <th>Vence</th>
           </tr>
         </thead>
+
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
@@ -77,6 +87,7 @@ export function SessionsTab() {
 }
 
 /* ---------- DISEÑOS ---------- */
+
 interface DesignRow {
   id: string;
   data: Design;
@@ -94,6 +105,7 @@ export function DesignsTab() {
     const r = await supabase.from("designs").select("*").order("sort");
     setRows((r.data ?? []) as DesignRow[]);
   }, []);
+
   useEffect(() => {
     let active = true;
 
@@ -121,6 +133,7 @@ export function DesignsTab() {
         active: true,
       })),
     );
+
     setMsg(error ? error.message : "Diseños base cargados.");
     void load();
   };
@@ -131,6 +144,7 @@ export function DesignsTab() {
       id: `nuevo-${Date.now()}`,
       name: "Nuevo diseño",
     };
+
     setEditing(d.id);
     setJson(JSON.stringify(d, null, 2));
   };
@@ -138,6 +152,7 @@ export function DesignsTab() {
   const save = async () => {
     try {
       const d = JSON.parse(json) as Design;
+
       if (
         !d.id ||
         !d.name ||
@@ -149,14 +164,18 @@ export function DesignsTab() {
           "Faltan campos: id, name, category (1-4), width, height, slots, background.",
         );
       }
+
       const prev = rows.find((r) => r.id === d.id);
+
       const { error } = await supabase.from("designs").upsert({
         id: d.id,
         data: d,
         sort: prev?.sort ?? rows.length,
         active: prev?.active ?? true,
       });
+
       if (error) throw error;
+
       setMsg("Guardado.");
       setEditing(null);
       void load();
@@ -167,42 +186,52 @@ export function DesignsTab() {
 
   const remove = async (id: string) => {
     if (!confirm("¿Eliminar este diseño?")) return;
+
     await supabase.from("designs").delete().eq("id", id);
     void load();
   };
+
   const toggle = async (r: DesignRow) => {
     await supabase.from("designs").update({ active: !r.active }).eq("id", r.id);
+
     void load();
   };
 
   const uploadFrame = async (f: File | undefined) => {
     if (!f) return;
+
     const path = `frames/${Date.now()}-${f.name.replace(/[^\w.-]/g, "_")}`;
+
     const up = await supabase.storage
       .from("assets")
       .upload(path, f, { contentType: f.type });
+
     if (up.error) {
       setMsg(up.error.message);
       return;
     }
+
     const url = supabase.storage.from("assets").getPublicUrl(path)
       .data.publicUrl;
+
     await navigator.clipboard?.writeText(url).catch(() => {});
-    setMsg(
-      `Marco subido. Pega esta URL en &quot;frameUrl&quot; (ya se copió): ${url}`,
-    );
+
+    setMsg(`Marco subido. Pega esta URL en "frameUrl" (ya se copió): ${url}`);
   };
 
   return (
     <div className="stack" style={{ maxWidth: "none" }}>
       <h2>DISEÑOS</h2>
+
       <div className="row" style={{ justifyContent: "flex-start" }}>
         <button className="btn small" onClick={newDesign}>
           + NUEVO
         </button>
+
         <button className="btn small ghost" onClick={seed}>
           CARGAR DISEÑOS BASE
         </button>
+
         <label className="btn small ghost" style={{ cursor: "pointer" }}>
           SUBIR MARCO PNG
           <input
@@ -213,21 +242,25 @@ export function DesignsTab() {
           />
         </label>
       </div>
+
       {msg && <p style={{ fontSize: 18, wordBreak: "break-all" }}>{msg}</p>}
 
       {editing ? (
         <>
           <p style={{ fontSize: 18 }}>
             Campos: id, name, category (1-4), width/height (600×1800 para tira
-            2×6 in), slots [x,y,w,h], background (&#123;type:
-            color|pattern|image, value&#125;), backgroundEditable (true/false),
-            frameUrl (opcional).
+            2×6 in), slots [x,y,w,h], background (
+            {"{type: color|pattern|image, value}"}), backgroundEditable
+            (true/false), frameUrl (opcional).
           </p>
+
           <textarea value={json} onChange={(e) => setJson(e.target.value)} />
+
           <div className="row" style={{ justifyContent: "flex-start" }}>
             <button className="btn small" onClick={save}>
               GUARDAR
             </button>
+
             <button
               className="btn small ghost"
               onClick={() => setEditing(null)}
@@ -246,6 +279,7 @@ export function DesignsTab() {
               <th />
             </tr>
           </thead>
+
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
@@ -264,9 +298,11 @@ export function DesignsTab() {
                   >
                     EDITAR
                   </button>
+
                   <button className="btn small ghost" onClick={() => toggle(r)}>
                     {r.active ? "OCULTAR" : "MOSTRAR"}
                   </button>
+
                   <button
                     className="btn small ghost"
                     onClick={() => remove(r.id)}
@@ -279,6 +315,7 @@ export function DesignsTab() {
           </tbody>
         </table>
       )}
+
       {!rows.length && !editing && (
         <p style={{ fontSize: 18 }}>
           La base está vacía: la app usa los diseños de src/config/layouts.ts.
@@ -430,6 +467,7 @@ export function StickerCategoriesTab({
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
+
         <button
           className="btn small"
           disabled={busy}
@@ -453,6 +491,7 @@ export function StickerCategoriesTab({
                   value={editingName}
                   onChange={(e) => setEditingName(e.target.value)}
                 />
+
                 <button
                   className="btn small"
                   disabled={busy}
@@ -460,6 +499,7 @@ export function StickerCategoriesTab({
                 >
                   GUARDAR
                 </button>
+
                 <button
                   className="btn small ghost"
                   onClick={() => setEditingId(null)}
@@ -470,6 +510,7 @@ export function StickerCategoriesTab({
             ) : (
               <>
                 <span>{category.label}</span>
+
                 <div className="row">
                   <button
                     className="btn small ghost"
@@ -480,6 +521,7 @@ export function StickerCategoriesTab({
                   >
                     EDITAR
                   </button>
+
                   <button
                     className="btn small ghost"
                     disabled={busy}
@@ -498,6 +540,7 @@ export function StickerCategoriesTab({
 }
 
 /* ---------- STICKERS / FONDOS ---------- */
+
 interface AssetRow {
   id: string;
   url: string;
@@ -516,11 +559,10 @@ export function AssetsTab({
   const [rows, setRows] = useState<AssetRow[]>([]);
   const [cat, setCat] = useState(cats?.[0]?.id ?? "");
 
-  useEffect(() => {
-    if (cats?.length && !cats.some((c) => c.id === cat)) {
-      setCat(cats[0].id);
-    }
-  }, [cats, cat]);
+  const selectedCat = cats?.some((c) => c.id === cat)
+    ? cat
+    : (cats?.[0]?.id ?? "");
+
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -528,8 +570,10 @@ export function AssetsTab({
       .from(table)
       .select("*")
       .order("created_at", { ascending: false });
+
     setRows((r.data ?? []) as AssetRow[]);
   }, [table]);
+
   useEffect(() => {
     let active = true;
 
@@ -550,26 +594,38 @@ export function AssetsTab({
 
   const upload = async (files: FileList | null) => {
     if (!files) return;
+
     setBusy(true);
+
     for (const f of Array.from(files)) {
       const path = `${table}/${crypto.randomUUID()}-${f.name.replace(/[^\w.-]/g, "_")}`;
+
       const up = await supabase.storage
         .from("assets")
         .upload(path, f, { contentType: f.type });
+
       if (up.error) {
         alert(up.error.message);
         continue;
       }
+
       const url = supabase.storage.from("assets").getPublicUrl(path)
         .data.publicUrl;
-      await supabase
+
+      const { error } = await supabase
         .from(table)
         .insert(
           table === "stickers"
-            ? { category: cat, url, path }
+            ? { category: selectedCat, url, path }
             : { name: f.name, url, path },
         );
+
+      if (error) {
+        alert(error.message);
+        await supabase.storage.from("assets").remove([path]);
+      }
     }
+
     setBusy(false);
     void load();
   };
@@ -583,12 +639,13 @@ export function AssetsTab({
   return (
     <div className="stack" style={{ maxWidth: "none" }}>
       <h2>{table === "stickers" ? "STICKERS" : "FONDOS"}</h2>
+
       <div className="row" style={{ justifyContent: "flex-start" }}>
         {cats && (
           <select
             className="input"
             style={{ width: 240 }}
-            value={cat}
+            value={selectedCat}
             onChange={(e) => setCat(e.target.value)}
           >
             {cats.map((c) => (
@@ -598,23 +655,29 @@ export function AssetsTab({
             ))}
           </select>
         )}
+
         <label className="btn small" style={{ cursor: "pointer" }}>
           {busy ? "SUBIENDO…" : "+ SUBIR PNG/JPG"}
+
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
             multiple
             hidden
+            disabled={busy}
             onChange={(e) => upload(e.target.files)}
           />
         </label>
       </div>
+
       <div className="grid">
         {rows.map((r) => (
           <div className="asset" key={r.id}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={r.url} alt="" />
+
             <span>{r.category ?? r.name}</span>
+
             <button className="btn small ghost" onClick={() => remove(r)}>
               ELIMINAR
             </button>
@@ -626,6 +689,7 @@ export function AssetsTab({
 }
 
 /* ---------- COLORES DE LA INTERFAZ ---------- */
+
 export function ThemeTab() {
   const [bg, setBg] = useState("#000000");
   const [fg, setFg] = useState("#FFFFFF");
@@ -639,6 +703,7 @@ export function ThemeTab() {
       .maybeSingle()
       .then(({ data }) => {
         const v = data?.value as { bg?: string; fg?: string } | undefined;
+
         if (v?.bg) setBg(v.bg);
         if (v?.fg) setFg(v.fg);
       });
@@ -648,6 +713,7 @@ export function ThemeTab() {
     const { error } = await supabase
       .from("settings")
       .upsert({ key: "theme", value: { bg, fg } });
+
     applyTheme({ bg, fg });
     setMsg(error ? error.message : "Guardado.");
   };
@@ -655,6 +721,7 @@ export function ThemeTab() {
   return (
     <div className="stack">
       <h2>COLORES DE LA INTERFAZ</h2>
+
       <label>
         Fondo{" "}
         <input
@@ -663,6 +730,7 @@ export function ThemeTab() {
           onChange={(e) => setBg(e.target.value)}
         />
       </label>
+
       <label>
         Texto y botones{" "}
         <input
@@ -671,10 +739,12 @@ export function ThemeTab() {
           onChange={(e) => setFg(e.target.value)}
         />
       </label>
+
       <div className="row" style={{ justifyContent: "flex-start" }}>
         <button className="btn small" onClick={save}>
           GUARDAR
         </button>
+
         <button
           className="btn small ghost"
           onClick={() => {
@@ -685,6 +755,7 @@ export function ThemeTab() {
           RESTABLECER NEGRO/BLANCO
         </button>
       </div>
+
       {msg && <p>{msg}</p>}
     </div>
   );

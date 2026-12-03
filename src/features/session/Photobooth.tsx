@@ -11,12 +11,20 @@ import LayoutSelectScreen from "@/screens/LayoutSelectScreen";
 import CameraScreen from "@/screens/CameraScreen";
 import ResultScreen from "@/screens/ResultScreen";
 import ShareScreen from "@/screens/ShareScreen";
+import TicketScanner from "@/features/tickets/TicketScanner";
 
 const EditorScreen = dynamic(() => import("@/screens/EditorScreen"), {
   ssr: false,
 });
 
-type Screen = "start" | "layout" | "camera" | "editor" | "result" | "share";
+type Screen =
+  | "start"
+  | "scanner"
+  | "layout"
+  | "camera"
+  | "editor"
+  | "result"
+  | "share";
 
 const SESSION_SECONDS = 180;
 
@@ -28,32 +36,101 @@ export default function Photobooth() {
   const [design, setDesign] = useState<Design | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [finalPng, setFinalPng] = useState<string | null>(null);
+  const [reservationId, setReservationId] = useState<string | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [left, setLeft] = useState(SESSION_SECONDS);
-  const [retries, setRetries] = useState(1);
   const [timeExpired, setTimeExpired] = useState(false);
+  const [ticketError, setTicketError] = useState("");
+
+  const abandonReservation = useCallback(async (id: string) => {
+    try {
+      await fetch("/api/tickets/abandon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reservationId: id }),
+        keepalive: true,
+      });
+    } catch {
+      // Cron marcará la reserva como abandonada si no llega la petición.
+    }
+  }, []);
 
   const reset = useCallback(() => {
+    if (reservationId) {
+      void abandonReservation(reservationId);
+    }
+
     setScreen("start");
     setDesign(null);
     setPhotos([]);
     setFinalPng(null);
+    setReservationId(null);
     setDeadline(null);
-    setRetries(1);
     setLeft(SESSION_SECONDS);
     setTimeExpired(false);
+    setTicketError("");
+  }, [reservationId, abandonReservation]);
+
+  const startScanner = useCallback(() => {
+    unlockAudio();
+    playStart();
+    setTicketError("");
+    setScreen("scanner");
   }, []);
+
+  const validateTicket = useCallback(async (token: string) => {
+    setTicketError("");
+
+    try {
+      const response = await fetch("/api/tickets/reserve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok || !data.reservationId) {
+        setTicketError(data.error ?? "BOLETO NO VÁLIDO");
+        return;
+      }
+
+      setReservationId(data.reservationId);
+      setTimeExpired(false);
+      setLeft(SESSION_SECONDS);
+      setDeadline(Date.now() + SESSION_SECONDS * 1000);
+      setScreen("layout");
+    } catch {
+      setTicketError("NO PUDIMOS VALIDAR EL BOLETO. REVISA EL WIFI.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!reservationId) return;
+
+    const sendHeartbeat = () => {
+      void fetch("/api/tickets/heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reservationId }),
+      }).catch(() => {});
+    };
+
+    const interval = window.setInterval(sendHeartbeat, 25_000);
+
+    return () => window.clearInterval(interval);
+  }, [reservationId]);
 
   useEffect(() => {
     if (deadline === null) return;
 
-    const t = setInterval(() => {
+    const t = window.setInterval(() => {
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
 
       setLeft(remaining);
 
       if (remaining <= 0) {
-        clearInterval(t);
+        window.clearInterval(t);
         setDeadline(null);
 
         if (screen === "editor") {
@@ -64,7 +141,7 @@ export default function Photobooth() {
       }
     }, 250);
 
-    return () => clearInterval(t);
+    return () => window.clearInterval(t);
   }, [deadline, screen, reset]);
 
   useEffect(() => {
@@ -73,18 +150,9 @@ export default function Photobooth() {
     }
   }, [left]);
 
-  const start = () => {
-    unlockAudio();
-    playStart();
-
-    setTimeExpired(false);
-    setDeadline(Date.now() + SESSION_SECONDS * 1000);
-    setLeft(SESSION_SECONDS);
-    setScreen("layout");
-  };
-
   const mm = String(Math.floor(left / 60)).padStart(1, "0");
   const ss = String(left % 60).padStart(2, "0");
+
   const showHeader = screen !== "start" && screen !== "share";
 
   return (
@@ -95,15 +163,36 @@ export default function Photobooth() {
             ✕ CANCELAR
           </button>
 
-          <div
-            className={`timer ${left <= 30 && left > 0 ? "timer-alert" : ""}`}
-          >
-            {mm}:{ss}
-          </div>
+          {reservationId && (
+            <div
+              className={`timer ${left <= 30 && left > 0 ? "timer-alert" : ""}`}
+            >
+              {mm}:{ss}
+            </div>
+          )}
         </div>
       )}
 
-      {screen === "start" && <StartScreen onStart={start} />}
+      {screen === "start" && <StartScreen onStart={startScanner} />}
+
+      {screen === "scanner" && (
+        <div>
+          <TicketScanner onScan={validateTicket} onCancel={reset} />
+
+          {ticketError && (
+            <p
+              role="alert"
+              style={{
+                textAlign: "center",
+                color: "#b42318",
+                fontWeight: 700,
+              }}
+            >
+              {ticketError}
+            </p>
+          )}
+        </div>
+      )}
 
       {screen === "layout" && (
         <LayoutSelectScreen
@@ -142,17 +231,6 @@ export default function Photobooth() {
         <ResultScreen
           png={finalPng}
           design={design}
-          canRetry={retries > 0 && !timeExpired}
-          onRetry={() => {
-            setRetries((r) => r - 1);
-            setPhotos([]);
-            setFinalPng(null);
-            setDesign(null);
-            setTimeExpired(false);
-            setDeadline(Date.now() + SESSION_SECONDS * 1000);
-            setLeft(SESSION_SECONDS);
-            setScreen("layout");
-          }}
           onSave={() => {
             setDeadline(null);
             setScreen("share");
@@ -160,8 +238,13 @@ export default function Photobooth() {
         />
       )}
 
-      {screen === "share" && design && finalPng && (
-        <ShareScreen png={finalPng} design={design} onFinish={reset} />
+      {screen === "share" && design && finalPng && reservationId && (
+        <ShareScreen
+          png={finalPng}
+          design={design}
+          reservationId={reservationId}
+          onFinish={reset}
+        />
       )}
     </div>
   );

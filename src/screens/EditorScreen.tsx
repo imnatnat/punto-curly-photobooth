@@ -175,13 +175,11 @@ export default function EditorScreen({
 
   const contrast = isDark(background) ? "#FFFFFF" : "#000000";
 
-  useEffect(() => {
-    if (categories.length === 0) return;
-
-    if (!categories.some((c) => c.id === stickerCat)) {
-      setStickerCat(categories[0].id);
-    }
-  }, [categories, stickerCat]);
+  const activeStickerCat = categories.some(
+    (category) => category.id === stickerCat,
+  )
+    ? stickerCat
+    : (categories[0]?.id ?? "");
 
   const snap = () => {
     history.current.push({
@@ -312,11 +310,6 @@ export default function EditorScreen({
   }, [design, photos, filterId]);
 
   useEffect(() => {
-    setPhotoAdjustments(photos.map(() => ({ x: 0, y: 0, zoom: 1 })));
-    setSelectedPhotoIndex(null);
-  }, [design, photos]);
-
-  useEffect(() => {
     const tr = trRef.current;
     const st = stageRef.current;
 
@@ -410,11 +403,6 @@ export default function EditorScreen({
     setTab("texto");
   };
 
-  const setBg = (b: Background) => {
-    snap();
-    setBackground(b);
-  };
-
   const setFilter = (id: string) => {
     snap();
     setFilterId(id);
@@ -489,7 +477,7 @@ export default function EditorScreen({
       </div>
     ) : null;
 
-  const stickerImgs = stickers.filter((s) => s.category === stickerCat);
+  const stickerImgs = stickers.filter((s) => s.category === activeStickerCat);
 
   return (
     <div className="editor">
@@ -835,7 +823,9 @@ export default function EditorScreen({
                 {categories.map((c) => (
                   <button
                     key={c.id}
-                    className={`chip ${stickerCat === c.id ? "active" : ""}`}
+                    className={`chip ${
+                      activeStickerCat === c.id ? "active" : ""
+                    }`}
                     onClick={() => setStickerCat(c.id)}
                   >
                     {c.label}
@@ -844,7 +834,7 @@ export default function EditorScreen({
               </div>
 
               <div className="chips">
-                {(GLYPHS[stickerCat] ?? []).map((g) => (
+                {(GLYPHS[activeStickerCat] ?? []).map((g) => (
                   <button
                     key={g}
                     className="chip glyph"
@@ -862,7 +852,7 @@ export default function EditorScreen({
                   </button>
                 ))}
 
-                {stickerCat === "punto-curly" &&
+                {activeStickerCat === "punto-curly" &&
                   spirals.map((s, i) => (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
