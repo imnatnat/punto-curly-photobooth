@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
@@ -9,10 +10,12 @@ import {
   ThemeTab,
   StickerCategoriesTab,
 } from "./AdminTabs";
+import { TicketsTab } from "./TicketsTab";
 import { useStickerCategories } from "@/features/stickers/useAssets";
 
 type Tab =
   | "sesiones"
+  | "boletos"
   | "diseños"
   | "stickers"
   | "categorias"
@@ -30,15 +33,21 @@ export default function AdminPanel() {
     session && adminCheck?.userId === session.user.id
       ? adminCheck.isAdmin
       : null;
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("sesiones");
+
   const { categories, refreshCategories } = useStickerCategories();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => {
+      setSession(s);
+    });
+
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -71,10 +80,12 @@ export default function AdminPanel() {
   const login = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
+
     if (error) setError("Correo o contraseña incorrectos.");
   };
 
@@ -83,6 +94,7 @@ export default function AdminPanel() {
       <div className="admin">
         <form className="stack" onSubmit={login}>
           <h2>ADMINISTRACIÓN</h2>
+
           <input
             className="input"
             type="email"
@@ -90,6 +102,7 @@ export default function AdminPanel() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+
           <input
             className="input"
             type="password"
@@ -97,7 +110,9 @@ export default function AdminPanel() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+
           {error && <p>{error}</p>}
+
           <button className="btn" type="submit">
             ENTRAR
           </button>
@@ -111,18 +126,31 @@ export default function AdminPanel() {
       <div className="admin stack">
         <h2>SIN PERMISOS</h2>
         <p>Esta cuenta no es administradora.</p>
+
         <button className="btn" onClick={() => supabase.auth.signOut()}>
           SALIR
         </button>
       </div>
     );
   }
-  if (isAdmin === null)
+
+  if (isAdmin === null) {
     return (
       <div className="admin">
         <p>Cargando…</p>
       </div>
     );
+  }
+
+  const tabs: Tab[] = [
+    "sesiones",
+    "boletos",
+    "diseños",
+    "stickers",
+    "categorias",
+    "fondos",
+    "colores",
+  ];
 
   return (
     <div className="admin">
@@ -131,16 +159,7 @@ export default function AdminPanel() {
         style={{ justifyContent: "space-between", marginBottom: 16 }}
       >
         <div className="row">
-          {(
-            [
-              "sesiones",
-              "diseños",
-              "stickers",
-              "categorias",
-              "fondos",
-              "colores",
-            ] as Tab[]
-          ).map((t) => (
+          {tabs.map((t) => (
             <button
               key={t}
               className={`btn small tab ${tab === t ? "active" : ""}`}
@@ -150,6 +169,7 @@ export default function AdminPanel() {
             </button>
           ))}
         </div>
+
         <button
           className="btn ghost small"
           onClick={() => supabase.auth.signOut()}
@@ -157,8 +177,13 @@ export default function AdminPanel() {
           SALIR
         </button>
       </div>
+
       {tab === "sesiones" && <SessionsTab />}
+
+      {tab === "boletos" && <TicketsTab accessToken={session.access_token} />}
+
       {tab === "diseños" && <DesignsTab />}
+
       {tab === "stickers" && <AssetsTab table="stickers" cats={categories} />}
 
       {tab === "categorias" && (
@@ -167,7 +192,9 @@ export default function AdminPanel() {
           refresh={refreshCategories}
         />
       )}
+
       {tab === "fondos" && <AssetsTab table="backgrounds" />}
+
       {tab === "colores" && <ThemeTab />}
     </div>
   );
