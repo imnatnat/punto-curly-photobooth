@@ -26,6 +26,8 @@ type Screen =
   | "result"
   | "share";
 
+type SessionMode = "ticket" | "test";
+
 const SESSION_SECONDS = 180;
 
 export default function Photobooth() {
@@ -36,7 +38,12 @@ export default function Photobooth() {
   const [design, setDesign] = useState<Design | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [finalPng, setFinalPng] = useState<string | null>(null);
+
+  const [sessionMode, setSessionMode] = useState<SessionMode | null>(null);
   const [reservationId, setReservationId] = useState<string | null>(null);
+  const [testSessionId, setTestSessionId] = useState<string | null>(null);
+  const [testToken, setTestToken] = useState<string | null>(null);
+
   const [deadline, setDeadline] = useState<number | null>(null);
   const [left, setLeft] = useState(SESSION_SECONDS);
   const [timeExpired, setTimeExpired] = useState(false);
@@ -51,12 +58,12 @@ export default function Photobooth() {
         keepalive: true,
       });
     } catch {
-      // Cron marcará la reserva como abandonada si no llega la petición.
+      // Cron marcará la reserva si no llega la petición.
     }
   }, []);
 
   const reset = useCallback(() => {
-    if (reservationId) {
+    if (sessionMode === "ticket" && reservationId) {
       void abandonReservation(reservationId);
     }
 
@@ -64,12 +71,17 @@ export default function Photobooth() {
     setDesign(null);
     setPhotos([]);
     setFinalPng(null);
+
+    setSessionMode(null);
     setReservationId(null);
+    setTestSessionId(null);
+    setTestToken(null);
+
     setDeadline(null);
     setLeft(SESSION_SECONDS);
     setTimeExpired(false);
     setTicketError("");
-  }, [reservationId, abandonReservation]);
+  }, [sessionMode, reservationId, abandonReservation]);
 
   const startScanner = useCallback(() => {
     unlockAudio();
@@ -90,12 +102,33 @@ export default function Photobooth() {
 
       const data = await response.json();
 
-      if (!response.ok || !data.ok || !data.reservationId) {
+      if (!response.ok || !data.ok) {
         setTicketError(data.error ?? "BOLETO NO VÁLIDO");
         return;
       }
 
-      setReservationId(data.reservationId);
+      if (data.mode === "test") {
+        if (!data.testSessionId) {
+          setTicketError("NO PUDIMOS INICIAR LA PRUEBA.");
+          return;
+        }
+
+        setSessionMode("test");
+        setReservationId(null);
+        setTestSessionId(data.testSessionId);
+        setTestToken(token);
+      } else {
+        if (!data.reservationId) {
+          setTicketError("NO PUDIMOS VALIDAR EL BOLETO.");
+          return;
+        }
+
+        setSessionMode("ticket");
+        setReservationId(data.reservationId);
+        setTestSessionId(null);
+        setTestToken(null);
+      }
+
       setTimeExpired(false);
       setLeft(SESSION_SECONDS);
       setDeadline(Date.now() + SESSION_SECONDS * 1000);
@@ -106,7 +139,7 @@ export default function Photobooth() {
   }, []);
 
   useEffect(() => {
-    if (!reservationId) return;
+    if (sessionMode !== "ticket" || !reservationId) return;
 
     const sendHeartbeat = () => {
       void fetch("/api/tickets/heartbeat", {
@@ -119,7 +152,7 @@ export default function Photobooth() {
     const interval = window.setInterval(sendHeartbeat, 25_000);
 
     return () => window.clearInterval(interval);
-  }, [reservationId]);
+  }, [sessionMode, reservationId]);
 
   useEffect(() => {
     if (deadline === null) return;
@@ -163,11 +196,12 @@ export default function Photobooth() {
             ✕ CANCELAR
           </button>
 
-          {reservationId && (
+          {sessionMode && (
             <div
               className={`timer ${left <= 30 && left > 0 ? "timer-alert" : ""}`}
             >
               {mm}:{ss}
+              {sessionMode === "test" ? " · TEST" : ""}
             </div>
           )}
         </div>
@@ -238,14 +272,23 @@ export default function Photobooth() {
         />
       )}
 
-      {screen === "share" && design && finalPng && reservationId && (
-        <ShareScreen
-          png={finalPng}
-          design={design}
-          reservationId={reservationId}
-          onFinish={reset}
-        />
-      )}
+      {screen === "share" &&
+        design &&
+        finalPng &&
+        sessionMode &&
+        (sessionMode === "test"
+          ? testSessionId && testToken
+          : reservationId) && (
+          <ShareScreen
+            png={finalPng}
+            design={design}
+            sessionMode={sessionMode}
+            reservationId={reservationId}
+            testSessionId={testSessionId}
+            testToken={testToken}
+            onFinish={reset}
+          />
+        )}
     </div>
   );
 }

@@ -28,6 +28,44 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
   const [additionalQrItems, setAdditionalQrItems] = useState<GeneratedQR[]>([]);
   const [additionalBatchId, setAdditionalBatchId] = useState("");
 
+  const [testQr, setTestQr] = useState("");
+  const [testQrBusy, setTestQrBusy] = useState(false);
+  const [testQrMessage, setTestQrMessage] = useState("");
+
+  const generateTestQR = async () => {
+    if (testQrBusy) return;
+
+    setTestQrBusy(true);
+    setTestQrMessage("");
+
+    try {
+      const response = await fetch("/api/admin/test-qr", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.qrDataUrl) {
+        throw new Error(data.error || "No se pudo generar el QR de prueba.");
+      }
+
+      setTestQr(data.qrDataUrl);
+      setTestQrMessage("QR permanente de prueba listo.");
+    } catch (error) {
+      setTestQrMessage(
+        error instanceof Error
+          ? error.message
+          : "Error al generar el QR de prueba.",
+      );
+    } finally {
+      setTestQrBusy(false);
+    }
+  };
+
   const generate = async (additional: boolean) => {
     if (busy) return;
 
@@ -235,6 +273,62 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
         hashes para validación y como copias cifradas para poder recuperar los
         mismos QR cuando sea necesario.
       </p>
+
+      <hr />
+
+      <div className="stack">
+        <h3>QR PERMANENTE DE PRUEBA</h3>
+
+        <p>
+          Utiliza este código para probar el photobooth sin reservar ni consumir
+          ninguno de los 140 boletos. Cada escaneo inicia una sesión de prueba
+          nueva.
+        </p>
+
+        <button
+          className="btn"
+          disabled={testQrBusy}
+          onClick={() => void generateTestQR()}
+        >
+          {testQrBusy ? "GENERANDO..." : "MOSTRAR / RECUPERAR QR DE PRUEBA"}
+        </button>
+
+        {testQrMessage && <p>{testQrMessage}</p>}
+
+        {testQr && (
+          <div className="stack">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={testQr}
+              alt="QR permanente de prueba"
+              style={{
+                width: 280,
+                maxWidth: "100%",
+                alignSelf: "center",
+                background: "#fff",
+                padding: 12,
+                borderRadius: 8,
+              }}
+            />
+
+            <a
+              className="btn"
+              href={testQr}
+              download="photobooth-qr-prueba.png"
+              style={{ textAlign: "center" }}
+            >
+              DESCARGAR QR DE PRUEBA
+            </a>
+
+            <p>
+              Este QR es reutilizable. No necesitas generar uno nuevo para cada
+              prueba.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <hr />
 
       <div className="stack">
         <h3>BOLETOS ORIGINALES — 1 AL 115</h3>

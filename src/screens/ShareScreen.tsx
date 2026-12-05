@@ -4,15 +4,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Design } from "@/types";
 import { makeQr } from "@/features/qr/makeQr";
 
+type SessionMode = "ticket" | "test";
+
 export default function ShareScreen({
   png,
   design,
+  sessionMode,
   reservationId,
+  testSessionId,
+  testToken,
   onFinish,
 }: {
   png: string;
   design: Design;
-  reservationId: string;
+  sessionMode: SessionMode;
+  reservationId: string | null;
+  testSessionId: string | null;
+  testToken: string | null;
   onFinish: () => void;
 }) {
   const [state, setState] = useState<"saving" | "ok" | "error">("saving");
@@ -27,9 +35,29 @@ export default function ShareScreen({
       const blob = await (await fetch(png)).blob();
       const fd = new FormData();
 
-      fd.append("file", new File([blob], "strip.png", { type: "image/png" }));
+      fd.append(
+        "file",
+        new File([blob], "strip.png", {
+          type: "image/png",
+        }),
+      );
       fd.append("designId", design.id);
-      fd.append("reservationId", reservationId);
+      fd.append("mode", sessionMode);
+
+      if (sessionMode === "test") {
+        if (!testSessionId || !testToken) {
+          throw new Error("Missing test session information");
+        }
+
+        fd.append("testSessionId", testSessionId);
+        fd.append("testToken", testToken);
+      } else {
+        if (!reservationId) {
+          throw new Error("Missing reservation");
+        }
+
+        fd.append("reservationId", reservationId);
+      }
 
       const response = await fetch("/api/save", {
         method: "POST",
@@ -49,7 +77,7 @@ export default function ShareScreen({
       console.error("Save session:", error);
       setState("error");
     }
-  }, [png, design.id, reservationId]);
+  }, [png, design.id, sessionMode, reservationId, testSessionId, testToken]);
 
   useEffect(() => {
     if (started.current) return;
@@ -78,6 +106,7 @@ export default function ShareScreen({
     return (
       <div className="screen">
         <h2>GUARDANDO TU FOTO…</h2>
+        {sessionMode === "test" && <p>SESIÓN DE PRUEBA</p>}
       </div>
     );
   }
@@ -103,6 +132,8 @@ export default function ShareScreen({
   return (
     <div className="screen">
       <h2>ESCANEA PARA DESCARGAR</h2>
+
+      {sessionMode === "test" && <p>SESIÓN DE PRUEBA</p>}
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="qr" src={qr} alt="Código QR de descarga" />
