@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Design } from "@/types";
 import { makeQr } from "@/features/qr/makeQr";
 
-type SessionMode = "ticket" | "test";
+type SessionMode = "ticket" | "test" | "emergency";
 
 export default function ShareScreen({
   png,
@@ -13,6 +13,7 @@ export default function ShareScreen({
   reservationId,
   testSessionId,
   testToken,
+  emergencySessionId,
   onFinish,
 }: {
   png: string;
@@ -21,6 +22,7 @@ export default function ShareScreen({
   reservationId: string | null;
   testSessionId: string | null;
   testToken: string | null;
+  emergencySessionId: string | null;
   onFinish: () => void;
 }) {
   const [state, setState] = useState<"saving" | "ok" | "error">("saving");
@@ -51,6 +53,12 @@ export default function ShareScreen({
 
         fd.append("testSessionId", testSessionId);
         fd.append("testToken", testToken);
+      } else if (sessionMode === "emergency") {
+        if (!emergencySessionId) {
+          throw new Error("Missing emergency session information");
+        }
+
+        fd.append("emergencySessionId", emergencySessionId);
       } else {
         if (!reservationId) {
           throw new Error("Missing reservation");
@@ -77,7 +85,15 @@ export default function ShareScreen({
       console.error("Save session:", error);
       setState("error");
     }
-  }, [png, design.id, sessionMode, reservationId, testSessionId, testToken]);
+  }, [
+    png,
+    design.id,
+    sessionMode,
+    reservationId,
+    testSessionId,
+    testToken,
+    emergencySessionId,
+  ]);
 
   useEffect(() => {
     if (started.current) return;
@@ -107,6 +123,7 @@ export default function ShareScreen({
       <div className="screen">
         <h2>GUARDANDO TU FOTO…</h2>
         {sessionMode === "test" && <p>SESIÓN DE PRUEBA</p>}
+        {sessionMode === "emergency" && <p>ACCESO DE EMERGENCIA</p>}
       </div>
     );
   }
@@ -134,6 +151,7 @@ export default function ShareScreen({
       <h2>ESCANEA PARA DESCARGAR</h2>
 
       {sessionMode === "test" && <p>SESIÓN DE PRUEBA</p>}
+      {sessionMode === "emergency" && <p>ACCESO DE EMERGENCIA</p>}
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="qr" src={qr} alt="Código QR de descarga" />

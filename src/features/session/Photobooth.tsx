@@ -26,7 +26,7 @@ type Screen =
   | "result"
   | "share";
 
-type SessionMode = "ticket" | "test";
+type SessionMode = "ticket" | "test" | "emergency";
 
 const SESSION_SECONDS = 180;
 
@@ -43,6 +43,9 @@ export default function Photobooth() {
   const [reservationId, setReservationId] = useState<string | null>(null);
   const [testSessionId, setTestSessionId] = useState<string | null>(null);
   const [testToken, setTestToken] = useState<string | null>(null);
+  const [emergencySessionId, setEmergencySessionId] = useState<string | null>(
+    null,
+  );
 
   const [deadline, setDeadline] = useState<number | null>(null);
   const [left, setLeft] = useState(SESSION_SECONDS);
@@ -76,6 +79,7 @@ export default function Photobooth() {
     setReservationId(null);
     setTestSessionId(null);
     setTestToken(null);
+    setEmergencySessionId(null);
 
     setDeadline(null);
     setLeft(SESSION_SECONDS);
@@ -83,10 +87,54 @@ export default function Photobooth() {
     setTicketError("");
   }, [sessionMode, reservationId, abandonReservation]);
 
-  const startScanner = useCallback(() => {
+  const startScanner = useCallback(async () => {
     unlockAudio();
     playStart();
     setTicketError("");
+
+    try {
+      const modeResponse = await fetch("/api/tickets/access-mode", {
+        cache: "no-store",
+      });
+
+      if (!modeResponse.ok) {
+        throw new Error("No pudimos consultar el acceso");
+      }
+
+      const modeData = await modeResponse.json();
+
+      if (modeData.emergencyEnabled === true) {
+        const sessionResponse = await fetch("/api/tickets/emergency-session", {
+          method: "POST",
+        });
+
+        const sessionData = await sessionResponse.json();
+
+        if (!sessionResponse.ok || !sessionData.emergencySessionId) {
+          throw new Error(
+            sessionData.error ?? "No pudimos iniciar el acceso de emergencia",
+          );
+        }
+
+        setSessionMode("emergency");
+        setReservationId(null);
+        setTestSessionId(null);
+        setTestToken(null);
+        setEmergencySessionId(sessionData.emergencySessionId);
+
+        setTimeExpired(false);
+        setLeft(SESSION_SECONDS);
+        setDeadline(Date.now() + SESSION_SECONDS * 1000);
+        setScreen("layout");
+        return;
+      }
+    } catch (error) {
+      console.error("Emergency access check:", error);
+      setTicketError(
+        "NO PUDIMOS COMPROBAR EL ACCESO. ESCANEA TU BOLETO PARA CONTINUAR.",
+      );
+    }
+
     setScreen("scanner");
   }, []);
 
@@ -117,6 +165,7 @@ export default function Photobooth() {
         setReservationId(null);
         setTestSessionId(data.testSessionId);
         setTestToken(token);
+        setEmergencySessionId(null);
       } else {
         if (!data.reservationId) {
           setTicketError("NO PUDIMOS VALIDAR EL BOLETO.");
@@ -127,6 +176,7 @@ export default function Photobooth() {
         setReservationId(data.reservationId);
         setTestSessionId(null);
         setTestToken(null);
+        setEmergencySessionId(null);
       }
 
       setTimeExpired(false);
@@ -201,7 +251,11 @@ export default function Photobooth() {
               className={`timer ${left <= 30 && left > 0 ? "timer-alert" : ""}`}
             >
               {mm}:{ss}
-              {sessionMode === "test" ? " · TEST" : ""}
+              {sessionMode === "test"
+                ? " · TEST"
+                : sessionMode === "emergency"
+                  ? " · EMERGENCIA"
+                  : ""}
             </div>
           )}
         </div>
@@ -278,7 +332,9 @@ export default function Photobooth() {
         sessionMode &&
         (sessionMode === "test"
           ? testSessionId && testToken
-          : reservationId) && (
+          : sessionMode === "ticket"
+            ? reservationId
+            : emergencySessionId) && (
           <ShareScreen
             png={finalPng}
             design={design}
@@ -286,6 +342,7 @@ export default function Photobooth() {
             reservationId={reservationId}
             testSessionId={testSessionId}
             testToken={testToken}
+            emergencySessionId={emergencySessionId}
             onFinish={reset}
           />
         )}

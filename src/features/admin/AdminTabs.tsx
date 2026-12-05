@@ -11,6 +11,7 @@ import type { Design } from "@/types";
 interface SessionRow {
   id: string;
   is_test: boolean;
+  is_emergency: boolean;
   design_id: string | null;
   created_at: string;
   expires_at: string;
@@ -22,6 +23,7 @@ export function SessionsTab() {
   const [total, setTotal] = useState(0);
   const [today, setToday] = useState(0);
   const [testTotal, setTestTotal] = useState(0);
+  const [emergencyTotal, setEmergencyTotal] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -48,9 +50,18 @@ export function SessionsTab() {
 
       setTestTotal(tests.count ?? 0);
 
+      const emergencies = await supabase
+        .from("sessions")
+        .select("*", { count: "exact", head: true })
+        .eq("is_emergency", true);
+
+      setEmergencyTotal(emergencies.count ?? 0);
+
       const r = await supabase
         .from("sessions")
-        .select("id,design_id,created_at,expires_at,deleted_at,is_test")
+        .select(
+          "id,design_id,created_at,expires_at,deleted_at,is_test,is_emergency",
+        )
         .order("created_at", { ascending: false })
         .limit(100);
 
@@ -61,7 +72,8 @@ export function SessionsTab() {
   return (
     <div className="stack" style={{ maxWidth: "none" }}>
       <h2>
-        SESIONES: {total} en total · {today} hoy · {testTotal} de prueba
+        SESIONES: {total} en total · {today} hoy · {testTotal} de prueba ·{" "}
+        {emergencyTotal} de emergencia
       </h2>
 
       <table>
@@ -82,7 +94,9 @@ export function SessionsTab() {
               <td>{new Date(r.created_at).toLocaleString("es-MX")}</td>
               <td>{r.design_id}</td>
               <td>{r.deleted_at ? "No disponible" : "Guardada"}</td>
-              <td>{r.is_test ? "TEST" : "REAL"}</td>
+              <td>
+                {r.is_test ? "TEST" : r.is_emergency ? "EMERGENCIA" : "REAL"}
+              </td>
               <td>
                 {r.deleted_at
                   ? "Eliminada"
