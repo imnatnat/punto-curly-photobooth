@@ -32,12 +32,9 @@ function getEncryptionKey() {
 async function getAdmin(req: Request) {
   const authorization = req.headers.get("authorization");
 
-  if (!authorization?.startsWith("Bearer ")) {
-    return null;
-  }
+  if (!authorization?.startsWith("Bearer ")) return null;
 
   const accessToken = authorization.slice(7).trim();
-
   if (!accessToken) return null;
 
   const {
@@ -98,12 +95,14 @@ async function getBatchResponse(batchId: string) {
     .from("ticket_qr_batch_items")
     .select("ticket_number,encrypted_token,nonce,auth_tag")
     .eq("batch_id", batchId)
+    .gte("ticket_number", 1)
+    .lte("ticket_number", 115)
     .order("ticket_number", { ascending: true });
 
   if (error) throw error;
 
   if (!items || items.length !== 115) {
-    throw new Error("El lote de QR está incompleto");
+    throw new Error("El lote original de QR está incompleto");
   }
 
   const generated = await Promise.all(
@@ -135,16 +134,30 @@ async function getBatchResponse(batchId: string) {
 }
 
 async function getExistingBatch() {
-  const { data, error } = await supabaseAdmin
-    .from("ticket_qr_batches")
-    .select("id")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const { data: items, error } = await supabaseAdmin
+    .from("ticket_qr_batch_items")
+    .select("batch_id,ticket_number")
+    .gte("ticket_number", 1)
+    .lte("ticket_number", 115)
+    .order("ticket_number", { ascending: true });
 
   if (error) throw error;
 
-  return data?.id ?? null;
+  if (!items || items.length === 0) return null;
+
+  const numbers = items.map((item) => item.ticket_number);
+  const batchIds = [...new Set(items.map((item) => item.batch_id))];
+
+  const complete =
+    items.length === 115 &&
+    batchIds.length === 1 &&
+    numbers.every((number, index) => number === index + 1);
+
+  if (!complete) {
+    throw new Error("El lote original de QR está incompleto o inconsistente");
+  }
+
+  return batchIds[0];
 }
 
 export async function POST(req: Request) {
@@ -160,7 +173,6 @@ export async function POST(req: Request) {
 
     getEncryptionKey();
 
-    // Si ya existe un lote, se recuperan los mismos QR.
     const existingBatch = await getExistingBatch();
 
     if (existingBatch) {
@@ -241,7 +253,6 @@ export async function POST(req: Request) {
     if (batchError || !batchId) {
       console.error("Ticket QR batch:", batchError);
 
-      // Otra solicitud pudo haber creado el lote al mismo tiempo.
       const existing = await getExistingBatch();
 
       if (existing) {

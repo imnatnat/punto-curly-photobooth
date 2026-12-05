@@ -21,14 +21,23 @@ interface GenerateResponse {
 export function TicketsTab({ accessToken }: { accessToken: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
   const [qrItems, setQrItems] = useState<GeneratedQR[]>([]);
   const [batchId, setBatchId] = useState("");
 
-  const generate = async () => {
+  const [additionalQrItems, setAdditionalQrItems] = useState<GeneratedQR[]>([]);
+  const [additionalBatchId, setAdditionalBatchId] = useState("");
+
+  const generate = async (additional: boolean) => {
     if (busy) return;
 
+    const total = additional ? 25 : 115;
+    const range = additional ? "116 al 140" : "1 al 115";
+
     const confirmed = confirm(
-      "Se generarán los QR de los 115 boletos. Si ya existe un lote, se recuperarán los mismos códigos. ¿Continuar?",
+      additional
+        ? "Se generarán o recuperarán exclusivamente los QR de los boletos 116 al 140. Los 115 originales no serán modificados. ¿Continuar?"
+        : "Se recuperarán los QR de los 115 boletos originales. Si ya existe el lote, se utilizarán los mismos códigos. ¿Continuar?",
     );
 
     if (!confirmed) return;
@@ -37,7 +46,11 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
     setMessage("");
 
     try {
-      const response = await fetch("/api/admin/tickets/generate", {
+      const endpoint = additional
+        ? "/api/admin/tickets/generate-additional"
+        : "/api/admin/tickets/generate";
+
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -48,18 +61,30 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
       const data = (await response.json()) as GenerateResponse;
 
       if (!response.ok) {
-        throw new Error(data.error || "No se pudieron recuperar los QR.");
+        throw new Error(
+          data.error || `No se pudieron recuperar los QR ${range}.`,
+        );
       }
 
-      if (!data.generated || data.generated.length !== 115) {
-        throw new Error("La respuesta no contiene los 115 códigos QR.");
+      if (!data.generated || data.generated.length !== total) {
+        throw new Error(
+          `La respuesta no contiene los ${total} códigos QR esperados.`,
+        );
       }
 
-      setQrItems(data.generated);
-      setBatchId(data.batchId);
-      setMessage(
-        "Los 115 QR están listos. Puedes descargar la hoja de control interno.",
-      );
+      if (additional) {
+        setAdditionalQrItems(data.generated);
+        setAdditionalBatchId(data.batchId);
+        setMessage(
+          "Los 25 QR adicionales están listos. Los boletos originales permanecen intactos.",
+        );
+      } else {
+        setQrItems(data.generated);
+        setBatchId(data.batchId);
+        setMessage(
+          "Los 115 QR originales están listos y se conservaron sin cambios.",
+        );
+      }
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -71,10 +96,15 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
     }
   };
 
-  const downloadSheet = () => {
-    if (qrItems.length !== 115 || !batchId) return;
+  const downloadSheet = (
+    items: GeneratedQR[],
+    currentBatchId: string,
+    filename: string,
+    title: string,
+  ) => {
+    if (items.length === 0 || !currentBatchId) return;
 
-    const images = qrItems
+    const images = items
       .map(
         (item) => `
           <article class="ticket">
@@ -91,7 +121,7 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Control interno de QR</title>
+        <title>${title}</title>
         <style>
           @page {
             size: letter portrait;
@@ -168,13 +198,13 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
         </style>
       </head>
       <body>
-        <h1>CONTROL INTERNO — CÓDIGOS QR</h1>
+        <h1>${title}</h1>
         <p class="warning">
           NO ENTREGAR ESTA HOJA A LOS INVITADOS.
           Los números son referencias administrativas.
         </p>
         <main class="sheet">${images}</main>
-        <p class="batch">Lote: ${batchId}</p>
+        <p class="batch">Lote: ${currentBatchId}</p>
       </body>
       </html>
     `;
@@ -187,7 +217,7 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = "control-interno-qr-boletos.html";
+    link.download = filename;
 
     document.body.appendChild(link);
     link.click();
@@ -201,32 +231,92 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
       <h2>BOLETOS Y CÓDIGOS QR</h2>
 
       <p>
-        Genera los códigos de los 115 boletos. Los tokens se guardan como hashes
-        para validación y como copias cifradas para poder recuperar los QR si se
-        pierde la respuesta del servidor.
+        Administra los códigos QR de los 140 boletos. Los tokens se guardan como
+        hashes para validación y como copias cifradas para poder recuperar los
+        mismos QR cuando sea necesario.
       </p>
 
-      <button className="btn" disabled={busy} onClick={() => void generate()}>
-        {busy ? "GENERANDO O RECUPERANDO…" : "GENERAR / RECUPERAR QR"}
-      </button>
+      <div className="stack">
+        <h3>BOLETOS ORIGINALES — 1 AL 115</h3>
+
+        <p>
+          Recupera el lote original. Esta operación no genera nuevos códigos si
+          el lote ya existe.
+        </p>
+
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => void generate(false)}
+        >
+          {busy ? "PROCESANDO..." : "RECUPERAR QR ORIGINALES (115)"}
+        </button>
+
+        {qrItems.length > 0 && (
+          <div className="stack">
+            <p>Total de boletos: {qrItems.length}</p>
+            <p>Lote original: {batchId}</p>
+
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                downloadSheet(
+                  qrItems,
+                  batchId,
+                  "control-interno-qr-originales-1-115.html",
+                  "CONTROL INTERNO — QR ORIGINALES 1–115",
+                )
+              }
+            >
+              DESCARGAR CONTROL INTERNO 1–115
+            </button>
+          </div>
+        )}
+      </div>
+
+      <hr />
+
+      <div className="stack">
+        <h3>BOLETOS ADICIONALES — 116 AL 140</h3>
+
+        <p>
+          Genera o recupera exclusivamente los 25 códigos nuevos. Los QR
+          originales no se modifican.
+        </p>
+
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => void generate(true)}
+        >
+          {busy ? "PROCESANDO..." : "GENERAR / RECUPERAR 25 QR ADICIONALES"}
+        </button>
+
+        {additionalQrItems.length > 0 && (
+          <div className="stack">
+            <p>Total de boletos adicionales: {additionalQrItems.length}</p>
+            <p>Lote adicional: {additionalBatchId}</p>
+
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                downloadSheet(
+                  additionalQrItems,
+                  additionalBatchId,
+                  "control-interno-qr-adicionales-116-140.html",
+                  "CONTROL INTERNO — QR ADICIONALES 116–140",
+                )
+              }
+            >
+              DESCARGAR CONTROL INTERNO 116–140
+            </button>
+          </div>
+        )}
+      </div>
 
       {message && <p>{message}</p>}
-
-      {qrItems.length > 0 && (
-        <div className="stack">
-          <h3>RESULTADO</h3>
-          <p>Total de boletos: {qrItems.length}</p>
-          <p>Lote: {batchId}</p>
-          <p>
-            Descarga y conserva esta hoja. Incluye el número de cada boleto para
-            control administrativo; no debe entregarse a los invitados.
-          </p>
-
-          <button className="btn" onClick={downloadSheet}>
-            DESCARGAR CONTROL INTERNO DE QR
-          </button>
-        </div>
-      )}
     </div>
   );
 }
