@@ -3,9 +3,6 @@ import { randomBytes, createHash } from "node:crypto";
 import QRCode from "qrcode";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 function jsonResponse(data: Record<string, unknown>, status = 200) {
   return NextResponse.json(data, {
     status,
