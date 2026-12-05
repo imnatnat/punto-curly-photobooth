@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { randomBytes, createHash } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
 import QRCode from "qrcode";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -12,55 +17,154 @@ function jsonResponse(data: Record<string, unknown>, status = 200) {
   });
 }
 
+function getEncryptionKey() {
+  const value = process.env.TICKET_QR_ENCRYPTION_KEY;
+
+  if (!value || !/^[a-fA-F0-9]{64}$/.test(value)) {
+    throw new Error(
+      "TICKET_QR_ENCRYPTION_KEY no está configurada correctamente",
+    );
+  }
+
+  return Buffer.from(value, "hex");
+}
+
+async function getAdmin(req: Request) {
+  const authorization = req.headers.get("authorization");
+
+  if (!authorization?.startsWith("Bearer ")) {
+    return null;
+  }
+
+  const accessToken = authorization.slice(7).trim();
+
+  if (!accessToken) return null;
+
+  const {
+    data: { user },
+    error,
+  } = await supabaseAdmin.auth.getUser(accessToken);
+
+  if (error || !user) return null;
+
+  const { data: admin, error: adminError } = await supabaseAdmin
+    .from("admins")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) return null;
+
+  return user;
+}
+
+function encryptToken(token: string) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", getEncryptionKey(), nonce);
+
+  const encrypted = Buffer.concat([
+    cipher.update(token, "utf8"),
+    cipher.final(),
+  ]);
+
+  return {
+    encryptedToken: encrypted.toString("base64"),
+    nonce: nonce.toString("hex"),
+    authTag: cipher.getAuthTag().toString("hex"),
+  };
+}
+
+function decryptToken(item: {
+  encrypted_token: string;
+  nonce: string;
+  auth_tag: string;
+}) {
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    getEncryptionKey(),
+    Buffer.from(item.nonce, "hex"),
+  );
+
+  decipher.setAuthTag(Buffer.from(item.auth_tag, "hex"));
+
+  return Buffer.concat([
+    decipher.update(Buffer.from(item.encrypted_token, "base64")),
+    decipher.final(),
+  ]).toString("utf8");
+}
+
+async function getBatchResponse(batchId: string) {
+  const { data: items, error } = await supabaseAdmin
+    .from("ticket_qr_batch_items")
+    .select("ticket_number,encrypted_token,nonce,auth_tag")
+    .eq("batch_id", batchId)
+    .order("ticket_number", { ascending: true });
+
+  if (error) throw error;
+
+  if (!items || items.length !== 115) {
+    throw new Error("El lote de QR está incompleto");
+  }
+
+  const generated = await Promise.all(
+    items.map(async (item) => {
+      const token = decryptToken(item);
+
+      const qrDataUrl = await QRCode.toDataURL(token, {
+        errorCorrectionLevel: "H",
+        margin: 2,
+        width: 320,
+      });
+
+      return {
+        ticketNumber: item.ticket_number,
+        qrDataUrl,
+      };
+    }),
+  );
+
+  return {
+    ok: true,
+    batchId,
+    total: 115,
+    generated,
+    skipped: 0,
+    unavailable: 0,
+    failures: 0,
+  };
+}
+
+async function getExistingBatch() {
+  const { data, error } = await supabaseAdmin
+    .from("ticket_qr_batches")
+    .select("id")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  return data?.id ?? null;
+}
+
 export async function POST(req: Request) {
   try {
-    const authorization = req.headers.get("authorization");
+    const user = await getAdmin(req);
 
-    if (!authorization?.startsWith("Bearer ")) {
+    if (!user) {
       return jsonResponse(
-        { error: "Debes iniciar sesión como administrador." },
+        { error: "No tienes permisos de administrador o tu sesión expiró." },
         401,
       );
     }
 
-    const accessToken = authorization.slice(7).trim();
+    getEncryptionKey();
 
-    if (!accessToken) {
-      return jsonResponse({ error: "Sesión inválida." }, 401);
-    }
+    // Si ya existe un lote, se recuperan los mismos QR.
+    const existingBatch = await getExistingBatch();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabaseAdmin.auth.getUser(accessToken);
-
-    if (authError || !user) {
-      return jsonResponse(
-        { error: "La sesión no es válida o ha expirado." },
-        401,
-      );
-    }
-
-    const { data: admin, error: adminError } = await supabaseAdmin
-      .from("admins")
-      .select("user_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (adminError) {
-      console.error("Ticket admin verification:", adminError);
-
-      return jsonResponse(
-        { error: "No se pudieron verificar los permisos." },
-        500,
-      );
-    }
-
-    if (!admin) {
-      return jsonResponse(
-        { error: "No tienes permisos para generar boletos." },
-        403,
-      );
+    if (existingBatch) {
+      return jsonResponse(await getBatchResponse(existingBatch));
     }
 
     const { data: tickets, error: ticketsError } = await supabaseAdmin
@@ -70,7 +174,6 @@ export async function POST(req: Request) {
 
     if (ticketsError) {
       console.error("Ticket list:", ticketsError);
-
       return jsonResponse(
         { error: "No se pudieron consultar los boletos." },
         500,
@@ -79,100 +182,84 @@ export async function POST(req: Request) {
 
     const allTickets = tickets ?? [];
 
+    const correctNumbers =
+      allTickets.length === 115 &&
+      allTickets.every((ticket, index) => ticket.ticket_number === index + 1);
+
+    if (!correctNumbers) {
+      return jsonResponse(
+        {
+          error: "Se esperaba encontrar exactamente los boletos del 1 al 115.",
+        },
+        409,
+      );
+    }
+
     const pending = allTickets.filter(
       (ticket) => ticket.token_hash === null && ticket.status === "available",
     );
 
-    const alreadyGenerated = allTickets.filter(
-      (ticket) => ticket.token_hash !== null,
-    ).length;
-
-    const unavailable = allTickets.filter(
-      (ticket) => ticket.token_hash === null && ticket.status !== "available",
-    ).length;
-
-    if (!pending.length) {
-      return jsonResponse({
-        ok: true,
-        total: allTickets.length,
-        generated: [],
-        skipped: alreadyGenerated,
-        unavailable,
-      });
+    if (pending.length !== 115) {
+      return jsonResponse(
+        {
+          error:
+            "Los 115 boletos deben estar disponibles y sin token para iniciar la generación.",
+        },
+        409,
+      );
     }
 
     const prepared = await Promise.all(
-      pending.map(async (ticket) => {
+      pending.map((ticket) => {
         const token = randomBytes(32).toString("base64url");
 
-        const hash = createHash("sha256").update(token, "utf8").digest("hex");
+        const tokenHash = createHash("sha256")
+          .update(token, "utf8")
+          .digest("hex");
 
-        const qrDataUrl = await QRCode.toDataURL(token, {
-          errorCorrectionLevel: "H",
-          margin: 2,
-          width: 320,
-        });
+        const encrypted = encryptToken(token);
 
         return {
-          id: ticket.id,
-          ticketNumber: ticket.ticket_number,
-          tokenHash: `\\x${hash}`,
-          qrDataUrl,
+          ticket_id: ticket.id,
+          ticket_number: ticket.ticket_number,
+          token_hash_hex: tokenHash,
+          encrypted_token: encrypted.encryptedToken,
+          nonce: encrypted.nonce,
+          auth_tag: encrypted.authTag,
         };
       }),
     );
 
-    const generated: {
-      ticketNumber: number;
-      qrDataUrl: string;
-    }[] = [];
+    const { data: batchId, error: batchError } = await supabaseAdmin.rpc(
+      "create_initial_ticket_qr_batch",
+      {
+        p_admin_user_id: user.id,
+        p_items: prepared,
+      },
+    );
 
-    let skipped = alreadyGenerated;
-    let failures = 0;
+    if (batchError || !batchId) {
+      console.error("Ticket QR batch:", batchError);
 
-    for (const item of prepared) {
-      const { data, error } = await supabaseAdmin
-        .from("tickets")
-        .update({
-          token_hash: item.tokenHash,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", item.id)
-        .eq("status", "available")
-        .is("token_hash", null)
-        .select("ticket_number")
-        .maybeSingle();
+      // Otra solicitud pudo haber creado el lote al mismo tiempo.
+      const existing = await getExistingBatch();
 
-      if (error) {
-        console.error("Ticket token update:", error);
-        failures++;
-        continue;
+      if (existing) {
+        return jsonResponse(await getBatchResponse(existing));
       }
 
-      if (!data) {
-        skipped++;
-        continue;
-      }
-
-      generated.push({
-        ticketNumber: data.ticket_number,
-        qrDataUrl: item.qrDataUrl,
-      });
+      return jsonResponse(
+        { error: "No se pudo guardar el lote de códigos QR." },
+        500,
+      );
     }
 
-    return jsonResponse({
-      ok: true,
-      total: allTickets.length,
-      generated,
-      skipped,
-      unavailable,
-      failures,
-    });
+    return jsonResponse(await getBatchResponse(batchId));
   } catch (error) {
     console.error("Generate ticket QR:", error);
 
     return jsonResponse(
-      { error: "Ocurrió un error al generar los códigos QR." },
+      { error: "Ocurrió un error al generar o recuperar los códigos QR." },
       500,
     );
   }

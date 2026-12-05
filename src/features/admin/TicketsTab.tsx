@@ -9,10 +9,12 @@ interface GeneratedQR {
 
 interface GenerateResponse {
   ok: boolean;
+  batchId: string;
   total: number;
   generated: GeneratedQR[];
   skipped: number;
   unavailable: number;
+  failures: number;
   error?: string;
 }
 
@@ -20,26 +22,19 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [qrItems, setQrItems] = useState<GeneratedQR[]>([]);
-  const [stats, setStats] = useState<{
-    total: number;
-    generated: number;
-    skipped: number;
-    unavailable: number;
-  } | null>(null);
+  const [batchId, setBatchId] = useState("");
 
   const generate = async () => {
     if (busy) return;
 
     const confirmed = confirm(
-      "Se generarán QR únicamente para los boletos disponibles que todavía no tengan token. Esta operación no se puede deshacer. ¿Continuar?",
+      "Se generarán los QR de los 115 boletos. Si ya existe un lote, se recuperarán los mismos códigos. ¿Continuar?",
     );
 
     if (!confirmed) return;
 
     setBusy(true);
     setMessage("");
-    setQrItems([]);
-    setStats(null);
 
     try {
       const response = await fetch("/api/admin/tickets/generate", {
@@ -53,25 +48,18 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
       const data = (await response.json()) as GenerateResponse;
 
       if (!response.ok) {
-        throw new Error(data.error || "No se pudieron generar los QR.");
+        throw new Error(data.error || "No se pudieron recuperar los QR.");
       }
 
-      setQrItems(data.generated ?? []);
-
-      setStats({
-        total: data.total,
-        generated: data.generated?.length ?? 0,
-        skipped: data.skipped,
-        unavailable: data.unavailable,
-      });
-
-      if (data.generated?.length) {
-        setMessage("Los nuevos QR se generaron correctamente.");
-      } else {
-        setMessage(
-          "No se generaron QR nuevos. Los boletos disponibles ya tienen token o no hay boletos pendientes.",
-        );
+      if (!data.generated || data.generated.length !== 115) {
+        throw new Error("La respuesta no contiene los 115 códigos QR.");
       }
+
+      setQrItems(data.generated);
+      setBatchId(data.batchId);
+      setMessage(
+        "Los 115 QR están listos. Puedes descargar la hoja de control interno.",
+      );
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -84,14 +72,15 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
   };
 
   const downloadSheet = () => {
-    if (!qrItems.length) return;
+    if (qrItems.length !== 115 || !batchId) return;
 
     const images = qrItems
       .map(
         (item) => `
-          <div class="qr">
-            <img src="${item.qrDataUrl}" alt="Código QR">
-          </div>
+          <article class="ticket">
+            <img src="${item.qrDataUrl}" alt="QR del boleto ${item.ticketNumber}">
+            <strong>Boleto ${item.ticketNumber}</strong>
+          </article>
         `,
       )
       .join("");
@@ -102,7 +91,7 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>QR de boletos</title>
+        <title>Control interno de QR</title>
         <style>
           @page {
             size: letter portrait;
@@ -116,29 +105,54 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
           body {
             margin: 0;
             font-family: Arial, sans-serif;
+            color: #08646a;
+          }
+
+          h1 {
+            font-size: 16px;
+            text-align: center;
+            margin: 0 0 5mm;
+          }
+
+          .warning {
+            text-align: center;
+            font-size: 10px;
+            margin-bottom: 7mm;
           }
 
           .sheet {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 7mm;
-            justify-items: center;
+            gap: 6mm 4mm;
           }
 
-          .qr {
-            width: 38mm;
-            height: 38mm;
+          .ticket {
+            border: 1px solid #08646a;
+            padding: 3mm;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
+            gap: 2mm;
             break-inside: avoid;
             page-break-inside: avoid;
           }
 
-          .qr img {
-            width: 34mm;
-            height: 34mm;
+          .ticket img {
+            width: 32mm;
+            height: 32mm;
             object-fit: contain;
+          }
+
+          .ticket strong {
+            font-size: 10px;
+          }
+
+          .batch {
+            margin-top: 8mm;
+            font-size: 8px;
+            text-align: center;
+            overflow-wrap: anywhere;
           }
 
           @media screen {
@@ -149,15 +163,18 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
 
             .sheet {
               background: white;
-              padding: 10mm;
             }
           }
         </style>
       </head>
       <body>
-        <main class="sheet">
-          ${images}
-        </main>
+        <h1>CONTROL INTERNO — CÓDIGOS QR</h1>
+        <p class="warning">
+          NO ENTREGAR ESTA HOJA A LOS INVITADOS.
+          Los números son referencias administrativas.
+        </p>
+        <main class="sheet">${images}</main>
+        <p class="batch">Lote: ${batchId}</p>
       </body>
       </html>
     `;
@@ -170,7 +187,7 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = "boletos-qr.html";
+    link.download = "control-interno-qr-boletos.html";
 
     document.body.appendChild(link);
     link.click();
@@ -184,35 +201,29 @@ export function TicketsTab({ accessToken }: { accessToken: string }) {
       <h2>BOLETOS Y CÓDIGOS QR</h2>
 
       <p>
-        Genera los códigos QR de los boletos que todavía no tengan un token. Los
-        tokens se guardan como hashes y no pueden recuperarse después.
+        Genera los códigos de los 115 boletos. Los tokens se guardan como hashes
+        para validación y como copias cifradas para poder recuperar los QR si se
+        pierde la respuesta del servidor.
       </p>
 
       <button className="btn" disabled={busy} onClick={() => void generate()}>
-        {busy ? "GENERANDO QR…" : "GENERAR QR PENDIENTES"}
+        {busy ? "GENERANDO O RECUPERANDO…" : "GENERAR / RECUPERAR QR"}
       </button>
 
       {message && <p>{message}</p>}
 
-      {stats && (
-        <div className="stack">
-          <h3>RESULTADO</h3>
-          <p>Total de boletos: {stats.total}</p>
-          <p>QR nuevos generados: {stats.generated}</p>
-          <p>Boletos omitidos porque ya tenían token: {stats.skipped}</p>
-          <p>Boletos no disponibles: {stats.unavailable}</p>
-        </div>
-      )}
-
       {qrItems.length > 0 && (
         <div className="stack">
+          <h3>RESULTADO</h3>
+          <p>Total de boletos: {qrItems.length}</p>
+          <p>Lote: {batchId}</p>
           <p>
-            Ya puedes descargar la hoja imprimible. Contiene únicamente los
-            códigos QR, sin números de boleto ni tokens escritos.
+            Descarga y conserva esta hoja. Incluye el número de cada boleto para
+            control administrativo; no debe entregarse a los invitados.
           </p>
 
           <button className="btn" onClick={downloadSheet}>
-            DESCARGAR HOJA DE QR
+            DESCARGAR CONTROL INTERNO DE QR
           </button>
         </div>
       )}
