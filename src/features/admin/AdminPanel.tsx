@@ -12,11 +12,13 @@ import {
 } from "./AdminTabs";
 import { TicketsTab } from "./TicketsTab";
 import { EmergencyModeTab } from "./EmergencyModeTab";
+import { TicketReactivationTab } from "./TicketReactivationTab";
 import { useStickerCategories } from "@/features/stickers/useAssets";
 
 type Tab =
   | "sesiones"
   | "boletos"
+  | "reactivar"
   | "acceso"
   | "diseños"
   | "stickers"
@@ -147,6 +149,7 @@ export default function AdminPanel() {
   const tabs: Tab[] = [
     "sesiones",
     "boletos",
+    "reactivar",
     "acceso",
     "diseños",
     "stickers",
@@ -184,6 +187,10 @@ export default function AdminPanel() {
       {tab === "sesiones" && <SessionsTab />}
 
       {tab === "boletos" && <TicketsTab accessToken={session.access_token} />}
+
+      {tab === "reactivar" && (
+        <TicketReactivationTab accessToken={session.access_token} />
+      )}
 
       {tab === "acceso" && (
         <EmergencyModeTab accessToken={session.access_token} />
