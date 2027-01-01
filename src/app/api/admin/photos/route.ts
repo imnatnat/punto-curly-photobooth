@@ -1,26 +1,22 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-export const dynamic = "force-dynamic";
-
 export async function GET(req: Request) {
   try {
-    const authorization = req.headers.get("authorization");
-    const token = authorization?.startsWith("Bearer ")
-      ? authorization.slice(7)
-      : "";
+    const authHeader = req.headers.get("authorization");
+    const token = authHeader?.replace(/^Bearer\s+/i, "");
 
     if (!token) {
-      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+      return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
 
     const {
       data: { user },
-      error: authError,
+      error: userError,
     } = await supabaseAdmin.auth.getUser(token);
 
-    if (authError || !user) {
-      return NextResponse.json({ error: "Sesión inválida" }, { status: 401 });
+    if (userError || !user) {
+      return NextResponse.json({ error: "Sesión inválida." }, { status: 401 });
     }
 
     const { data: admin, error: adminError } = await supabaseAdmin
@@ -30,63 +26,44 @@ export async function GET(req: Request) {
       .maybeSingle();
 
     if (adminError || !admin) {
-      return NextResponse.json(
-        { error: "No tienes permisos de administrador" },
-        { status: 403 },
-      );
+      return NextResponse.json({ error: "Sin permisos." }, { status: 403 });
     }
 
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    const { data: sessions, error: sessionsError } = await supabaseAdmin
+    const { data: photos, error: photosError } = await supabaseAdmin
       .from("sessions")
-      .select("id,design_id,file_path,created_at,is_test,is_emergency")
+      .select("id,design_id,file_path,created_at")
       .gte("created_at", cutoff)
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
-      .limit(500);
+      .limit(1000);
 
-    if (sessionsError) {
-      console.error("Admin photos query:", sessionsError);
-
-      return NextResponse.json(
-        { error: "No pudimos cargar las fotografías" },
-        { status: 500 },
-      );
+    if (photosError) {
+      throw photosError;
     }
 
-    const photos = await Promise.all(
-      (sessions ?? []).map(async (session) => {
+    const gallery = await Promise.all(
+      (photos ?? []).map(async (photo) => {
         const { data, error } = await supabaseAdmin.storage
           .from("strips")
-          .createSignedUrl(session.file_path, 300, {
-            download: `punto-curly-${session.id}.png`,
-          });
-
-        if (error) {
-          console.error("Photo signed URL:", error);
-          return null;
-        }
+          .createSignedUrl(photo.file_path, 3600);
 
         return {
-          id: session.id,
-          designId: session.design_id,
-          createdAt: session.created_at,
-          isTest: session.is_test,
-          isEmergency: session.is_emergency,
-          url: data.signedUrl,
+          id: photo.id,
+          design_id: photo.design_id,
+          created_at: photo.created_at,
+          url: error ? null : data.signedUrl,
         };
       }),
     );
 
-    return NextResponse.json({
-      photos: photos.filter(Boolean),
-    });
+    return NextResponse.json({ photos: gallery });
   } catch (error) {
-    console.error("Admin photos route:", error);
+    console.error("Error al cargar la galería:", error);
 
     return NextResponse.json(
-      { error: "Error al cargar las fotografías" },
+      { error: "No se pudieron cargar las fotografías." },
       { status: 500 },
     );
   }
