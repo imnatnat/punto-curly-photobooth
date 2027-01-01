@@ -13,10 +13,12 @@ import {
 import { TicketsTab } from "./TicketsTab";
 import { EmergencyModeTab } from "./EmergencyModeTab";
 import { TicketReactivationTab } from "./TicketReactivationTab";
+import PhotosTab from "./PhotosTab";
 import { useStickerCategories } from "@/features/stickers/useAssets";
 
 type Tab =
   | "sesiones"
+  | "fotos"
   | "boletos"
   | "reactivar"
   | "acceso"
@@ -148,6 +150,7 @@ export default function AdminPanel() {
 
   const tabs: Tab[] = [
     "sesiones",
+    "fotos",
     "boletos",
     "reactivar",
     "acceso",
@@ -185,6 +188,8 @@ export default function AdminPanel() {
       </div>
 
       {tab === "sesiones" && <SessionsTab />}
+
+      {tab === "fotos" && <PhotosTab accessToken={session.access_token} />}
 
       {tab === "boletos" && <TicketsTab accessToken={session.access_token} />}
 

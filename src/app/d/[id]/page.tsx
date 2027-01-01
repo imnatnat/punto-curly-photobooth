@@ -64,10 +64,7 @@ async function DownloadContent({
           <p>Este enlace estará disponible por 24 horas.</p>
         </>
       ) : (
-        <p>
-          Este enlace ya venció o no existe. Las fotos se eliminan después de 24
-          horas.
-        </p>
+        <p>Este enlace ya venció o no existe.</p>
       )}
     </main>
   );
