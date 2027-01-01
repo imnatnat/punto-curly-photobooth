@@ -101,28 +101,31 @@ export default function Photobooth() {
     }
   }, []);
 
-  const reset = useCallback(() => {
-    if (sessionMode === "ticket" && reservationId) {
-      void abandonReservation(reservationId);
-    }
+  const reset = useCallback(
+    (abandon = true) => {
+      if (abandon && sessionMode === "ticket" && reservationId) {
+        void abandonReservation(reservationId);
+      }
 
-    setScreen("start");
-    setDesign(null);
-    setPhotos([]);
-    setFinalPng(null);
-    setSavePromise(null);
+      setScreen("start");
+      setDesign(null);
+      setPhotos([]);
+      setFinalPng(null);
+      setSavePromise(null);
 
-    setSessionMode(null);
-    setReservationId(null);
-    setTestSessionId(null);
-    setTestToken(null);
-    setEmergencySessionId(null);
+      setSessionMode(null);
+      setReservationId(null);
+      setTestSessionId(null);
+      setTestToken(null);
+      setEmergencySessionId(null);
 
-    setDeadline(null);
-    setLeft(SESSION_SECONDS);
-    setTimeExpired(false);
-    setTicketError("");
-  }, [sessionMode, reservationId, abandonReservation]);
+      setDeadline(null);
+      setLeft(SESSION_SECONDS);
+      setTimeExpired(false);
+      setTicketError("");
+    },
+    [sessionMode, reservationId, abandonReservation],
+  );
 
   const startScanner = useCallback(async () => {
     unlockAudio();
