@@ -25,13 +25,16 @@ export default function ShareScreen({
   emergencySessionId: string | null;
   onFinish: () => void;
 }) {
-  const [state, setState] = useState<"saving" | "ok" | "error">("saving");
+  const [state, setState] = useState<"saving" | "qr" | "ok" | "error">(
+    "saving",
+  );
   const [qr, setQr] = useState("");
   const [left, setLeft] = useState(45);
   const started = useRef(false);
 
   const save = useCallback(async () => {
     setState("saving");
+    setQr("");
 
     try {
       const blob = await (await fetch(png)).blob();
@@ -78,7 +81,11 @@ export default function ShareScreen({
         throw new Error(data.error ?? "save failed");
       }
 
-      setQr(await makeQr(`${location.origin}/d/${data.id}`));
+      setState("qr");
+
+      const generatedQr = await makeQr(`${location.origin}/d/${data.id}`);
+
+      setQr(generatedQr);
       setLeft(45);
       setState("ok");
     } catch (error) {
@@ -118,21 +125,61 @@ export default function ShareScreen({
     }
   }, [left, state, onFinish]);
 
-  if (state === "saving") {
-    return (
-      <div className="screen">
-        <h2>GUARDANDO TU FOTO…</h2>
-        {sessionMode === "test" && <p>SESIÓN DE PRUEBA</p>}
-        {sessionMode === "emergency" && <p>ACCESO DE EMERGENCIA</p>}
-      </div>
-    );
-  }
+  return (
+    <div className="screen">
+      <h2>
+        {state === "saving"
+          ? "GUARDANDO TU FOTO…"
+          : state === "qr"
+            ? "PREPARANDO TU CÓDIGO QR…"
+            : state === "error"
+              ? "NO PUDIMOS GUARDAR TU FOTO"
+              : "ESCANEA PARA DESCARGAR"}
+      </h2>
 
-  if (state === "error") {
-    return (
-      <div className="screen">
-        <p>NO PUDIMOS GUARDAR TU FOTO. REVISA EL WIFI E INTÉNTALO DE NUEVO.</p>
+      {sessionMode === "test" && <p>SESIÓN DE PRUEBA</p>}
+      {sessionMode === "emergency" && <p>ACCESO DE EMERGENCIA</p>}
 
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={png}
+        alt="Vista previa de tu fotografía"
+        style={{
+          display: "block",
+          maxHeight: "55vh",
+          maxWidth: "min(80vw, 420px)",
+          width: "auto",
+          height: "auto",
+          objectFit: "contain",
+          margin: "0 auto 16px",
+        }}
+      />
+
+      {state === "qr" && <p>Tu foto ya está guardada. Generando QR...</p>}
+
+      {state === "ok" && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="qr" src={qr} alt="Código QR de descarga" />
+
+          <p>TU ENLACE ESTARÁ DISPONIBLE 24 HORAS</p>
+
+          <div className="row">
+            <button
+              className="btn ghost small"
+              onClick={() => setLeft((value) => value + 30)}
+            >
+              +30 SEG
+            </button>
+
+            <button className="btn" onClick={onFinish}>
+              TERMINAR ({left}s)
+            </button>
+          </div>
+        </>
+      )}
+
+      {state === "error" && (
         <div className="row">
           <button className="btn" onClick={save}>
             REINTENTAR
@@ -142,34 +189,7 @@ export default function ShareScreen({
             TERMINAR
           </button>
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="screen">
-      <h2>ESCANEA PARA DESCARGAR</h2>
-
-      {sessionMode === "test" && <p>SESIÓN DE PRUEBA</p>}
-      {sessionMode === "emergency" && <p>ACCESO DE EMERGENCIA</p>}
-
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="qr" src={qr} alt="Código QR de descarga" />
-
-      <p>TU ENLACE ESTARÁ DISPONIBLE 24 HORAS</p>
-
-      <div className="row">
-        <button
-          className="btn ghost small"
-          onClick={() => setLeft((value) => value + 30)}
-        >
-          +30 SEG
-        </button>
-
-        <button className="btn" onClick={onFinish}>
-          TERMINAR ({left}s)
-        </button>
-      </div>
+      )}
     </div>
   );
 }
