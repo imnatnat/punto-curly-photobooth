@@ -282,7 +282,7 @@ export default function Photobooth() {
     <div className="app">
       {showHeader && (
         <div className="header">
-          <button className="btn ghost small" onClick={reset}>
+          <button className="btn ghost small" onClick={() => reset()}>
             ✕ CANCELAR
           </button>
 
