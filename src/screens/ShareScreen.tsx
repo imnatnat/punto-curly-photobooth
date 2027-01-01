@@ -140,22 +140,26 @@ export default function ShareScreen({
       {sessionMode === "test" && <p>SESIÓN DE PRUEBA</p>}
       {sessionMode === "emergency" && <p>ACCESO DE EMERGENCIA</p>}
 
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={png}
-        alt="Vista previa de tu fotografía"
-        style={{
-          display: "block",
-          maxHeight: "55vh",
-          maxWidth: "min(80vw, 420px)",
-          width: "auto",
-          height: "auto",
-          objectFit: "contain",
-          margin: "0 auto 16px",
-        }}
-      />
+      {(state === "saving" || state === "qr") && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={png}
+            alt="Vista previa de tu fotografía"
+            style={{
+              display: "block",
+              maxHeight: "55vh",
+              maxWidth: "min(80vw, 420px)",
+              width: "auto",
+              height: "auto",
+              objectFit: "contain",
+              margin: "0 auto 16px",
+            }}
+          />
 
-      {state === "qr" && <p>Tu foto ya está guardada. Generando QR...</p>}
+          {state === "qr" && <p>Tu foto ya está guardada. Generando QR...</p>}
+        </>
+      )}
 
       {state === "ok" && (
         <>
