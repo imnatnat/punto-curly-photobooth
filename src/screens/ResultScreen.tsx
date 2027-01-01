@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,7 +11,7 @@ export default function ResultScreen({
 }: {
   png: string;
   design: Design;
-  onSave={() => reset(false)}
+  onSave: () => void;
 }) {
   const [printed, setPrinted] = useState(false);
 
