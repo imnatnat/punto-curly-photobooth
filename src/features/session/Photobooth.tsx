@@ -360,10 +360,7 @@ export default function Photobooth() {
         <ResultScreen
           png={finalPng}
           design={design}
-          onSave={() => {
-            setDeadline(null);
-            setScreen("share");
-          }}
+          onSave={() => reset(false)}
         />
       )}
 
