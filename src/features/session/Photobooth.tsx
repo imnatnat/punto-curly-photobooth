@@ -6,6 +6,7 @@ import type { Design } from "@/types";
 import { useDesigns } from "@/features/layouts/useDesigns";
 import { useTheme } from "@/lib/theme";
 import { unlockAudio, playTick, playStart } from "@/lib/sound";
+import { savePhoto } from "@/features/session/savePhoto";
 import StartScreen from "@/screens/StartScreen";
 import LayoutSelectScreen from "@/screens/LayoutSelectScreen";
 import CameraScreen from "@/screens/CameraScreen";
@@ -38,6 +39,7 @@ export default function Photobooth() {
   const [design, setDesign] = useState<Design | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [finalPng, setFinalPng] = useState<string | null>(null);
+  const [savePromise, setSavePromise] = useState<Promise<string> | null>(null);
 
   const [sessionMode, setSessionMode] = useState<SessionMode | null>(null);
   const [reservationId, setReservationId] = useState<string | null>(null);
@@ -51,6 +53,40 @@ export default function Photobooth() {
   const [left, setLeft] = useState(SESSION_SECONDS);
   const [timeExpired, setTimeExpired] = useState(false);
   const [ticketError, setTicketError] = useState("");
+
+  const startPhotoSave = useCallback(
+    (png: string) => {
+      if (!design || !sessionMode) {
+        return Promise.reject(new Error("Faltan datos de la sesión."));
+      }
+
+      return savePhoto({
+        png,
+        design,
+        sessionMode,
+        reservationId,
+        testSessionId,
+        testToken,
+        emergencySessionId,
+      });
+    },
+    [
+      design,
+      sessionMode,
+      reservationId,
+      testSessionId,
+      testToken,
+      emergencySessionId,
+    ],
+  );
+
+  const retryPhotoSave = useCallback(() => {
+    if (!finalPng) {
+      return Promise.reject(new Error("No encontramos la fotografía."));
+    }
+
+    return startPhotoSave(finalPng);
+  }, [finalPng, startPhotoSave]);
 
   const abandonReservation = useCallback(async (id: string) => {
     try {
@@ -74,6 +110,7 @@ export default function Photobooth() {
     setDesign(null);
     setPhotos([]);
     setFinalPng(null);
+    setSavePromise(null);
 
     setSessionMode(null);
     setReservationId(null);
@@ -309,6 +346,7 @@ export default function Photobooth() {
           timeExpired={timeExpired}
           onDone={(png) => {
             setFinalPng(png);
+            setSavePromise(startPhotoSave(png));
             setDeadline(null);
             setScreen("result");
           }}
@@ -339,10 +377,8 @@ export default function Photobooth() {
             png={finalPng}
             design={design}
             sessionMode={sessionMode}
-            reservationId={reservationId}
-            testSessionId={testSessionId}
-            testToken={testToken}
-            emergencySessionId={emergencySessionId}
+            savePromise={savePromise}
+            onRetrySave={retryPhotoSave}
             onFinish={reset}
           />
         )}
